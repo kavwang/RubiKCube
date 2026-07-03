@@ -26,7 +26,7 @@ export function createElement(tag, attrs = {}, children = [], doc = document) {
   children.forEach(child => {
     if (typeof child === 'string') {
       el.appendChild(doc.createTextNode(child));
-    } else if (child instanceof HTMLElement) {
+    } else if (child instanceof Element) {
       el.appendChild(child);
     }
   });
