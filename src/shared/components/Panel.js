@@ -41,6 +41,12 @@ export class Panel {
     ]);
     panelHeader.appendChild(this.titleEl);
 
+    // Mini playback controls in header (only shown when collapsed)
+    this.miniControlsEl = createElement('div', {
+      className: 'flex items-center gap-1.5 transition-opacity duration-200 hidden'
+    });
+    panelHeader.appendChild(this.miniControlsEl);
+
     // Toggle button for collapse (usually only visible on mobile or as a small tab)
     this.toggleBtn = createElement('button', {
       id: 'togglePanelBtn',
@@ -75,6 +81,20 @@ export class Panel {
     }
   }
 
+  showMiniControls(visible) {
+    this.miniControlsVisible = visible;
+    this.updateMiniControlsVisibility();
+  }
+
+  updateMiniControlsVisibility() {
+    if (!this.miniControlsEl) return;
+    if (this.miniControlsVisible && this.collapsed) {
+      this.miniControlsEl.classList.remove('hidden');
+    } else {
+      this.miniControlsEl.classList.add('hidden');
+    }
+  }
+
   updateUI() {
     if (!this.panelEl) return;
 
@@ -84,6 +104,7 @@ export class Panel {
       this.panelEl.classList.remove('h-[52vh]', 'md:h-[calc(100vh-76px)]');
       this.contentEl.classList.add('opacity-0', 'pointer-events-none');
       if (this.footerEl) this.footerEl.classList.add('hidden');
+      this.updateMiniControlsVisibility();
       this.toggleBtn.textContent = i18n.t('common.expandPanel');
       this.toggleBtn.setAttribute('data-i18n', 'common.expandPanel');
     } else {
@@ -98,6 +119,7 @@ export class Panel {
           this.footerEl.classList.add('hidden');
         }
       }
+      this.updateMiniControlsVisibility();
       this.toggleBtn.textContent = i18n.t('common.collapsePanel');
       this.toggleBtn.setAttribute('data-i18n', 'common.collapsePanel');
     }

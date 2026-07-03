@@ -245,6 +245,34 @@ export class ThreeByThreePageController {
     this.panel.showFooter(true);
     this.playbackControls.show(false); // Hide playback buttons initially in edit mode
 
+    // Create mini-playback buttons for collapsed state in solve mode
+    const miniPrev = createElement('button', {
+      className: 'btn-apple w-8 h-8 rounded-full border border-border-primary flex items-center justify-center text-text-primary hover:bg-black/5 dark:hover:bg-white/5 active:scale-95 transition-all p-0 shrink-0',
+      onclick: (e) => {
+        e.stopPropagation();
+        this.playPrevStep();
+      }
+    }, [
+      createElement('svg', { viewBox: '0 0 24 24', fill: 'currentColor', className: 'w-3.5 h-3.5' }, [
+        createElement('path', { d: 'M9.195 18.44c1.25.713 2.805-.19 2.805-1.43V8.69c0-1.24-1.555-2.143-2.805-1.43L2.087 11.32c-1.26.72-1.26 2.536 0 3.256l7.108 3.861zm9-8.12v8.12c0 1.24-1.555 2.143-2.805 1.43L8.282 14.471c-1.26-.72-1.26-2.536 0-3.256L15.39 7.06c1.25-.713 2.805.19 2.805 1.43z' })
+      ])
+    ]);
+
+    const miniNext = createElement('button', {
+      className: 'btn-apple w-8 h-8 rounded-full border border-border-primary bg-accent-blue/10 text-accent-blue hover:bg-accent-blue/20 active:scale-95 transition-all p-0 flex items-center justify-center shrink-0',
+      onclick: (e) => {
+        e.stopPropagation();
+        this.playOneStep();
+      }
+    }, [
+      createElement('svg', { viewBox: '0 0 24 24', fill: 'currentColor', className: 'w-3.5 h-3.5' }, [
+        createElement('path', { d: 'M5.055 7.06C3.805 6.347 2.25 7.25 2.25 8.69v8.122c0 1.44 1.555 2.343 2.805 1.628L12 14.471v2.34c0 1.44 1.555 2.343 2.805 1.628l7.108-4.061c1.26-.72 1.26-2.536 0-3.256L14.805 7.06C13.555 6.347 12 7.25 12 8.69v2.34L5.055 7.06z' })
+      ])
+    ]);
+
+    this.panel.miniControlsEl.appendChild(miniPrev);
+    this.panel.miniControlsEl.appendChild(miniNext);
+
     this.panel.appendChild(this.solvePanelEl);
   }
 
@@ -264,11 +292,13 @@ export class ThreeByThreePageController {
       this.editPanelEl.classList.remove("hidden");
       this.solvePanelEl.classList.add("hidden");
       this.playbackControls.show(false); // Hide playback controls in edit mode
+      this.panel.showMiniControls(false); // Hide mini controls in edit mode
     } else {
       this.solvePanelEl.classList.remove("hidden");
       this.editPanelEl.classList.add("hidden");
       this.statusBar.setStatus("status.solveReady");
       this.playbackControls.show(true); // Show playback controls in solve mode
+      this.panel.showMiniControls(true); // Show mini controls in solve mode
     }
   }
 
