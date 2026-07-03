@@ -65,7 +65,7 @@ test.describe('3x3 Solver Page', () => {
     await expect(steps.first()).toBeVisible();
 
     // 4. Verify playback controls
-    const nextBtn = page.locator('button:has-text("下一步"), button:has-text("Next Step")').first();
+    const nextBtn = page.locator('button:has-text("下一步"), button:has-text("Next Step")').filter({ visible: true }).first();
     await expect(nextBtn).toBeVisible();
     // Click Next
     await nextBtn.click();

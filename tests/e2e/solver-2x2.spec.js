@@ -65,10 +65,10 @@ test.describe('2x2 Solver Page', () => {
     const steps = page.locator('ol.list-none li');
     await expect(steps.first()).toBeVisible();
 
-    // 4. Verify playback controls are visible and sticky
-    const nextBtn = page.locator('button:has-text("下一步"), button:has-text("Next Step")').first();
-    const prevBtn = page.locator('button:has-text("上一步"), button:has-text("Prev")').first();
-    const resetBtn = page.locator('button:has-text("回到起點"), button:has-text("Reset")').first();
+    // 4. Verify playback controls are visible (floating card)
+    const nextBtn = page.locator('button:has-text("下一步"), button:has-text("Next Step")').filter({ visible: true }).first();
+    const prevBtn = page.locator('button:has-text("上一步"), button:has-text("Prev")').filter({ visible: true }).first();
+    const resetBtn = page.locator('button:has-text("回到起點"), button:has-text("Reset")').filter({ visible: true }).first();
 
     await expect(nextBtn).toBeVisible();
     await expect(prevBtn).toBeVisible();

@@ -379,6 +379,7 @@ export class TwoByTwoPageController {
     this.stepsList.setSteps(this.solutionMoves, this.solutionPhases, this.currentStep);
     this.floatingCard.setSteps(this.solutionMoves, this.currentStep);
     this.floatingCard.show(this.solutionMoves.length > 0);
+    this.panel.setCollapsed(true);
     this.updatePlayButtons();
 
     if (this.solutionMoves.length === 0) {

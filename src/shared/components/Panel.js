@@ -21,6 +21,15 @@ export class Panel {
     }
   }
 
+  setCollapsed(collapsed) {
+    if (this.collapsed === collapsed) return;
+    this.collapsed = collapsed;
+    this.updateUI();
+    if (this.options.onToggleCollapse) {
+      this.options.onToggleCollapse(collapsed);
+    }
+  }
+
   render() {
     // Left side/bottom panel
     this.panelEl = createElement('section', {
