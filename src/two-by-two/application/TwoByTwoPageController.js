@@ -391,7 +391,9 @@ export class TwoByTwoPageController {
     this.stepsList.setSteps(this.solutionMoves, this.solutionPhases, this.currentStep);
     this.floatingCard.setSteps(this.solutionMoves, this.currentStep);
     this.floatingCard.show(this.solutionMoves.length > 0);
-    this.panel.setCollapsed(true);
+    if (window.innerWidth < 768) {
+      this.panel.setCollapsed(true);
+    }
     this.updatePlayButtons();
 
     if (this.solutionMoves.length === 0) {
@@ -481,6 +483,11 @@ export class TwoByTwoPageController {
     const inverseMoveId = moveId % 3 === 0 ? moveId + 2 : (moveId % 3 === 2 ? moveId - 2 : moveId);
     
     await this.view.animateMove(inverseMoveId, 270);
+    
+    // Sync internal state and rebuild view to snap stickers correctly
+    this.syncPlaybackState(this.currentStep);
+    this.view.buildCubeFromState(this.stickerState);
+
     this.stepsList.setCurrentStep(this.currentStep);
 
     if (this.currentStep === 0) {
@@ -508,6 +515,9 @@ export class TwoByTwoPageController {
     this.currentStep = targetStep;
     this.stepsList.setCurrentStep(targetStep);
 
+    // Sync internal state
+    this.syncPlaybackState(targetStep);
+
     if (this.currentStep === 0) {
       this.statusBar.setStatus("status.backToStart", {}, "success");
     } else if (this.currentStep >= this.solutionMoves.length) {
@@ -519,6 +529,22 @@ export class TwoByTwoPageController {
     this.animationBusy = false;
     this.updateControlsState();
     this.updatePlayButtons();
+  }
+
+  syncPlaybackState(step) {
+    if (!this._pendingDecoded) return;
+    let cp = this._pendingDecoded.cp.slice();
+    let co = this._pendingDecoded.co.slice();
+    for (let i = 0; i < step; i++) {
+      const move = this.solutionMoves[i];
+      const face = Math.floor(move / 3);
+      const turns = (move % 3) + 1;
+      cp = applyMoveCPMulti(cp, face, turns);
+      co = applyMoveCOMulti(co, face, turns);
+    }
+    this.playbackCP = cp;
+    this.playbackCO = co;
+    this.stickerState = cubieToStickerState(cp, co);
   }
 
   async playOneStep() {
