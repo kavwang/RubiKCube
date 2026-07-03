@@ -34,7 +34,7 @@ export class ColorPalette {
 
   render() {
     this.paletteEl = createElement('div', {
-      className: 'grid grid-cols-3 gap-2 w-full'
+      className: 'grid grid-cols-3 gap-2 w-full color-palette-grid'
     });
 
     Object.entries(PALETTE_COLORS).forEach(([key, info]) => {

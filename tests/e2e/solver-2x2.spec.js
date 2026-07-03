@@ -30,7 +30,7 @@ test.describe('2x2 Solver Page', () => {
     await expect(page.locator('button[data-i18n="common.solveMode"]')).toBeVisible();
 
     // Palette is shown by default in Edit Mode
-    await expect(page.locator('.grid-cols-3 button')).toHaveCount(6);
+    await expect(page.locator('.color-palette-grid button')).toHaveCount(6);
   });
 
   test('should run the solver flow', async ({ page }) => {
@@ -66,9 +66,9 @@ test.describe('2x2 Solver Page', () => {
     await expect(steps.first()).toBeVisible();
 
     // 4. Verify playback controls are visible and sticky
-    const nextBtn = page.locator('button:has-text("下一步"), button:has-text("Next Step")');
-    const prevBtn = page.locator('button:has-text("上一步"), button:has-text("Prev")');
-    const resetBtn = page.locator('button:has-text("回到起點"), button:has-text("Reset")');
+    const nextBtn = page.locator('button:has-text("下一步"), button:has-text("Next Step")').first();
+    const prevBtn = page.locator('button:has-text("上一步"), button:has-text("Prev")').first();
+    const resetBtn = page.locator('button:has-text("回到起點"), button:has-text("Reset")').first();
 
     await expect(nextBtn).toBeVisible();
     await expect(prevBtn).toBeVisible();

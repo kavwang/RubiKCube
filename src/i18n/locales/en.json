@@ -14,6 +14,7 @@
     }
   },
   "common": {
+    "start": "START",
     "backHome": "Home",
     "collapsePanel": "Collapse Menu",
     "expandPanel": "Expand Menu",

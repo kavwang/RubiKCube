@@ -14,6 +14,7 @@
     }
   },
   "common": {
+    "start": "起點",
     "backHome": "回首頁",
     "collapsePanel": "收合選單",
     "expandPanel": "展開選單",
