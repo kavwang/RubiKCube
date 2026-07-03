@@ -68,9 +68,9 @@ export class FloatingSolverCard {
       'data-i18n': key
     }, [i18n.t(key) || defaultText]);
 
-    // Single row horizontal floating pill at the top-2 (leaves space on edges)
+    // Single row horizontal floating pill at the top-2 using predefined theme-adaptive card-apple
     this.el = createElement('div', {
-      className: 'absolute top-2 left-2 right-2 p-1.5 px-3 rounded-xl border border-border-primary dark:border-white/10 bg-white/80 dark:bg-black/60 backdrop-blur-md text-text-primary flex items-center justify-between shadow-lg transition-all duration-300 z-30 hidden opacity-0 translate-y-[-8px] select-none'
+      className: 'absolute top-2 left-2 right-2 p-1.5 px-3 card-apple text-text-primary flex items-center justify-between z-30 hidden opacity-0 translate-y-[-8px] select-none'
     });
 
     // Left side: Step info & current move
@@ -101,8 +101,13 @@ export class FloatingSolverCard {
     });
 
     this.resetBtn = createElement('button', {
-      className: 'btn-apple w-7.5 h-7.5 rounded-lg border border-border-primary bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 active:scale-95 transition-all p-0 flex items-center justify-center text-text-primary shrink-0',
+      className: 'btn-apple border border-border-primary shrink-0',
       title: i18n.t('common.resetPlay'),
+      style: {
+        width: '30px',
+        height: '30px',
+        padding: '0'
+      },
       onclick: (e) => {
         e.stopPropagation();
         this.options.onReset && this.options.onReset();
@@ -113,8 +118,13 @@ export class FloatingSolverCard {
     ]);
 
     this.prevBtn = createElement('button', {
-      className: 'btn-apple w-7.5 h-7.5 rounded-lg border border-border-primary bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 active:scale-95 transition-all p-0 flex items-center justify-center text-text-primary shrink-0',
+      className: 'btn-apple border border-border-primary shrink-0',
       title: i18n.t('common.prevStep'),
+      style: {
+        width: '30px',
+        height: '30px',
+        padding: '0'
+      },
       onclick: (e) => {
         e.stopPropagation();
         this.options.onPrev && this.options.onPrev();
@@ -125,8 +135,13 @@ export class FloatingSolverCard {
     ]);
 
     this.nextBtn = createElement('button', {
-      className: 'btn-apple w-7.5 h-7.5 rounded-lg bg-accent-blue text-white hover:bg-accent-blue/90 active:scale-95 transition-all p-0 flex items-center justify-center shadow-md shadow-accent-blue/15 shrink-0',
+      className: 'btn-apple btn-apple-primary shrink-0',
       title: i18n.t('common.nextStep'),
+      style: {
+        width: '30px',
+        height: '30px',
+        padding: '0'
+      },
       onclick: (e) => {
         e.stopPropagation();
         this.options.onNext && this.options.onNext();
@@ -137,7 +152,13 @@ export class FloatingSolverCard {
     ]);
 
     this.autoBtn = createElement('button', {
-      className: 'btn-apple text-[10px] font-bold h-7.5 px-2 rounded-lg border border-border-primary bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 active:scale-95 transition-all text-text-primary flex items-center justify-center shrink-0',
+      className: 'btn-apple border border-border-primary shrink-0',
+      style: {
+        height: '30px',
+        padding: '0 10px',
+        fontSize: '10px',
+        fontWeight: '600'
+      },
       onclick: (e) => {
         e.stopPropagation();
         this.options.onAutoToggle && this.options.onAutoToggle();
