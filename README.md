@@ -76,6 +76,7 @@ RubiKCube/
 ├─ three-by-three.js                 # 3x3 進入點 (Entry point)
 ├─ vite.config.js                    # Vite 打包工具設定檔
 ├─ package.json                      # NPM 腳本與相依套件定義
+├─ playwright.config.js              # Playwright E2E 測試設定檔
 ├─ LICENSE                           # Apache License 2.0
 │
 ├─ .github/workflows/
@@ -104,7 +105,8 @@ RubiKCube/
 │
 └─ tests/
    ├─ unit/                          # 單元測試 (Cube Engine, Two-Phase)
-   └─ smoke/                         # 冒煙測試 (LBL 與最速解還原驗證)
+   ├─ smoke/                         # 冒煙測試 (LBL 與最速解還原驗證)
+   └─ e2e/                           # E2E 測試 (Playwright 完整流程驗證)
 ```
 
 ---
@@ -156,9 +158,11 @@ npm run build
 ### 執行指令
 
 ```bash
-npm run test          # 執行全部測試
+npm run test          # 執行全部測試 (不含 E2E)
 npm run test:unit     # 只執行單元測試
 npm run test:smoke    # 只執行冒煙測試
+npm run test:e2e      # 執行 Playwright E2E 測試
+npm run test:e2e:ui   # 執行 E2E 測試並開啟 Playwright UI
 ```
 
 ### 測試涵蓋範圍
@@ -175,6 +179,10 @@ npm run test:smoke    # 只執行冒煙測試
 - 驗證每一輪最終都能完美回到還原狀態
 - 斷言速解在統計上的總步數比 LBL 少（或 ≤ 最佳步數）
 - 驗證各階段 (Phase) 邊界與步數的一致性
+
+#### E2E 測試（Playwright）
+- 模擬真實使用者於瀏覽器的操作流程
+- 確保 UI 互動、路由切換、打亂與播放功能正常運作
 
 ---
 
@@ -219,7 +227,7 @@ npm run test:smoke    # 只執行冒煙測試
 ## 未來規劃（Roadmap）
 
 1. ~~整合 CI（GitHub Actions）自動執行 `unit + smoke` 測試~~ ✅ 已完成
-2. 補上 E2E 測試（Playwright）來驗證完整的 UI 操作流程
+2. ~~補上 E2E 測試（Playwright）來驗證完整的 UI 操作流程~~ ✅ 已完成
 3. **相機辨識色塊**：透過裝置相機鏡頭即時辨識實體魔術方塊的顏色配置
 
 ---
