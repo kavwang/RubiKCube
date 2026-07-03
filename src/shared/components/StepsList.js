@@ -139,8 +139,10 @@ export class StepsList {
         el.classList.add('bg-accent-blue/15', 'text-accent-blue', 'border-accent-blue/20', 'font-semibold');
         el.classList.remove('text-text-secondary');
         
-        // Scroll active step into view smoothly
-        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        // Scroll active step into view smoothly only if container is visible (not collapsed)
+        if (this.listContainer && this.listContainer.clientHeight > 0) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
       } else {
         el.classList.remove('bg-accent-blue/15', 'text-accent-blue', 'border-accent-blue/20', 'font-semibold');
         el.classList.add('text-text-secondary');

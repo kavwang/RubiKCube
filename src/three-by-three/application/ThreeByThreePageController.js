@@ -101,9 +101,11 @@ export class ThreeByThreePageController {
       showBackBtn: true
     });
 
-    // 2. Panel component
     this.panel = new Panel(panelContainer, {
-      titleKey: "home.card3x3.title"
+      titleKey: "home.card3x3.title",
+      onToggleCollapse: (collapsed) => {
+        this.handlePanelCollapse(collapsed);
+      }
     });
 
     // 3. Segmented Control for mode selection
@@ -281,6 +283,18 @@ export class ThreeByThreePageController {
       this.statusBar.setStatus("status.solveReady");
       this.playbackControls.show(true); // Show playback controls in solve mode
       this.floatingCard.show(this.solutionMoves && this.solutionMoves.length > 0);
+    }
+  }
+
+  handlePanelCollapse(collapsed) {
+    const viewerSection = document.getElementById("viewer")?.parentElement;
+    if (!viewerSection) return;
+    if (collapsed) {
+      viewerSection.classList.remove('h-[48vh]');
+      viewerSection.classList.add('h-[calc(100dvh-76px-64px)]');
+    } else {
+      viewerSection.classList.remove('h-[calc(100dvh-76px-64px)]');
+      viewerSection.classList.add('h-[48vh]');
     }
   }
 
