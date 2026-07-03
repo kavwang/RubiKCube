@@ -76,6 +76,7 @@ RubiKCube/
 ├─ three-by-three.js                 # 3x3 Entry point
 ├─ vite.config.js                    # Vite configuration
 ├─ package.json                      # NPM script & dependencies definitions
+├─ playwright.config.js              # Playwright E2E test configuration
 ├─ LICENSE                           # Apache License 2.0
 │
 ├─ .github/workflows/
@@ -86,12 +87,12 @@ RubiKCube/
 │  ├─ shared/                        # Shared UI components and hooks
 │  ├─ styles/                        # TailwindCSS global styles & themes
 │  ├─ two-by-two/                    # 2x2 modules (Clean Architecture)
-│  │  ├─ application/                #   Controller, solver Web Worker
+│  │  ├─ application/                #   Controller, View, solver Web Worker
 │  │  ├─ domain/                     #   LBL/Optimal solvers, state management
 │  │  └─ infrastructure/             #   Three.js 3D rendering
 │  │
 │  └─ three-by-three/                # 3x3 modules (Clean Architecture)
-│     ├─ application/                #   Controller, solver Web Worker
+│     ├─ application/                #   Controller, View, solver Web Worker
 │     ├─ domain/                     #   LBL solver, state management
 │     │  └─ two-phase/               #   Custom Kociemba solver
 │     │     ├─ cubie-cube.js         #     Cubie representation & moves
@@ -104,7 +105,8 @@ RubiKCube/
 │
 └─ tests/
    ├─ unit/                          # Unit tests (Cube Engine, Two-Phase coordinates)
-   └─ smoke/                         # Smoke tests (solvability & verification)
+   ├─ smoke/                         # Smoke tests (solvability & verification)
+   └─ e2e/                           # E2E tests (Playwright UI verification)
 ```
 
 ---
@@ -115,6 +117,7 @@ Both 2x2 and 3x3 modules adhere to a unified three-tier clean architecture:
 
 ### Application Layer
 - Role: Coordinates UI components, event handlers, state transitions, and playback control.
+- **Controller & View Pattern**: UI update logic is extracted into `PageView` classes, separating it from state management in `PageController`.
 - Decoupled from algorithm details (delegated via Domain APIs).
 - Offloads solver computations to a Web Worker to avoid freezing the main UI thread.
 
@@ -156,9 +159,11 @@ The project uses Node.js native test runner (`node:test`).
 ### Run Commands
 
 ```bash
-npm run test          # Run all tests
+npm run test          # Run all tests (excluding E2E)
 npm run test:unit     # Run unit tests only
 npm run test:smoke    # Run smoke tests only
+npm run test:e2e      # Run Playwright E2E tests
+npm run test:e2e:ui   # Run E2E tests with Playwright UI
 ```
 
 ### Test Coverage
@@ -175,6 +180,10 @@ npm run test:smoke    # Run smoke tests only
 - Verifies that all solutions successfully restore the solved state.
 - Asserts that Kociemba/Optimal average move lengths are statistically shorter than LBL.
 - Validates phase boundaries and move length consistency.
+
+#### E2E Tests (Playwright)
+- Simulates real user interactions within the browser.
+- Ensures UI interactions, routing, scrambling, and playback functions work correctly.
 
 ---
 

@@ -117,6 +117,7 @@ RubiKCube/
 
 ### 應用層（Application Layer）
 - 職責：整合 UI 元件、事件處理、狀態流程、播放控制
+- **Controller & View 模式**：將 UI 更新邏輯獨立至 `PageView`，與負責狀態管理的 `PageController` 職責分離
 - 不直接耦合演算法細節（透過 Domain API 呼叫）
 - 包含 Web Worker 來進行非同步解題，不會卡住主畫面
 
