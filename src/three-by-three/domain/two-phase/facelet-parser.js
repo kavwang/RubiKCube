@@ -157,3 +157,5 @@ export function facelets54ToCubieCube(facelets) {
 
   return cube;
 }
+
+export { verifyCubieCube, getPermutationParity } from "./cubie-cube.js";

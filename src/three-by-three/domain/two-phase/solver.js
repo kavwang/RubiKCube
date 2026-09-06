@@ -10,7 +10,7 @@
 // Phase 1 solution, attempts Phase 2 within the remaining budget.
 // ============================================================
 
-import { CubieCube, MOVE_CUBES, MOVE_NAMES, PHASE2_MOVES, PHASE2_MOVE_COUNT } from "./cubie-cube.js";
+import { CubieCube, MOVE_CUBES, MOVE_NAMES, PHASE2_MOVES, PHASE2_MOVE_COUNT, verifyCubieCube } from "./cubie-cube.js";
 import {
   UDSLICE_COUNT, UDSLICE_PERM_COUNT,
   getTwist, getFlip, getUDSlice,
@@ -186,12 +186,15 @@ function solvePhase2(cp, ep, udsp, maxDepth, lastP1Move) {
 /**
  * Solve a CubieCube using the Two-Phase algorithm.
  * @param {CubieCube} cubieCube  the scrambled cube state
- * @returns {string}  solution as a space-separated move string (e.g., "U R2 F' D L2 B")
+ * @returns {string|null}  solution as a space-separated move string (e.g., "U R2 F' D L2 B"), "" if already solved, or null if no solution
  */
 export function solve(cubieCube) {
   if (!initialized) {
     throw new Error("Solver not initialized. Call initSolver() first.");
   }
+
+  const v = verifyCubieCube(cubieCube);
+  if (!v.valid) return null;
 
   if (cubieCube.isIdentity()) return "";
 
@@ -238,6 +241,6 @@ export function solve(cubieCube) {
     );
   }
 
-  if (!bestSolution) return "";
+  if (!bestSolution) return null;
   return bestSolution.map(m => MOVE_NAMES[m]).join(" ");
 }

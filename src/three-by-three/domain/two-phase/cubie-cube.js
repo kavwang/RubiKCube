@@ -80,6 +80,14 @@ export class CubieCube {
     }
     return true;
   }
+
+  /**
+   * Verify physical solvability and internal consistency of this cube.
+   * @returns {{ valid: boolean, error?: string }}
+   */
+  verify() {
+    return verifyCubieCube(this);
+  }
 }
 
 // ============================================================
@@ -187,3 +195,117 @@ export const PHASE2_MOVES = [
 ];
 
 export const PHASE2_MOVE_COUNT = PHASE2_MOVES.length; // 10
+
+// ============================================================
+// Solvability & Consistency Validation
+// ============================================================
+
+/**
+ * Calculate the parity of a permutation (0 for even, 1 for odd).
+ * Uses inversion count mod 2.
+ * @param {number[]} perm
+ * @returns {number} 0 for even permutation, 1 for odd permutation
+ */
+export function getPermutationParity(perm) {
+  let inversions = 0;
+  for (let i = 0; i < perm.length; i++) {
+    for (let j = i + 1; j < perm.length; j++) {
+      if (perm[i] > perm[j]) inversions++;
+    }
+  }
+  return inversions % 2;
+}
+
+/**
+ * Verify physical solvability and internal validity of a CubieCube.
+ * Checks:
+ *   1. Corner uniqueness (cp contains 0-7 without duplicate or missing)
+ *   2. Corner orientation validity (co elements in {0, 1, 2})
+ *   3. Corner twist sum (sum(co) % 3 === 0)
+ *   4. Edge uniqueness (ep contains 0-11 without duplicate or missing)
+ *   5. Edge orientation validity (eo elements in {0, 1})
+ *   6. Edge flip sum (sum(eo) % 2 === 0)
+ *   7. Permutation parity agreement (parity(cp) === parity(ep))
+ *
+ * @param {CubieCube} cubieCube
+ * @returns {{ valid: boolean, error?: string }}
+ */
+export function verifyCubieCube(cubieCube) {
+  if (!cubieCube || !Array.isArray(cubieCube.cp) || !Array.isArray(cubieCube.co) ||
+      !Array.isArray(cubieCube.ep) || !Array.isArray(cubieCube.eo)) {
+    return { valid: false, error: "無效的方塊資料結構" };
+  }
+
+  // 1. Corner uniqueness
+  if (cubieCube.cp.length !== 8) {
+    return { valid: false, error: "角塊數量不正確" };
+  }
+  const cornerCount = new Array(8).fill(0);
+  for (let i = 0; i < 8; i++) {
+    const p = cubieCube.cp[i];
+    if (typeof p !== "number" || p < 0 || p >= 8 || !Number.isInteger(p)) {
+      return { valid: false, error: "角塊編號無效或重複" };
+    }
+    cornerCount[p]++;
+  }
+  if (cornerCount.some(c => c !== 1)) {
+    return { valid: false, error: "角塊存在重複或遺失" };
+  }
+
+  // 2. Corner orientation validity & twist sum
+  if (cubieCube.co.length !== 8) {
+    return { valid: false, error: "角塊朝向數量不正確" };
+  }
+  let coSum = 0;
+  for (let i = 0; i < 8; i++) {
+    const o = cubieCube.co[i];
+    if (typeof o !== "number" || o < 0 || o >= 3 || !Number.isInteger(o)) {
+      return { valid: false, error: "角塊方向值無效" };
+    }
+    coSum += o;
+  }
+  if (coSum % 3 !== 0) {
+    return { valid: false, error: "角塊方向總和不合法（單角扭轉）" };
+  }
+
+  // 3. Edge uniqueness
+  if (cubieCube.ep.length !== 12) {
+    return { valid: false, error: "稜塊數量不正確" };
+  }
+  const edgeCount = new Array(12).fill(0);
+  for (let i = 0; i < 12; i++) {
+    const p = cubieCube.ep[i];
+    if (typeof p !== "number" || p < 0 || p >= 12 || !Number.isInteger(p)) {
+      return { valid: false, error: "稜塊編號無效或重複" };
+    }
+    edgeCount[p]++;
+  }
+  if (edgeCount.some(c => c !== 1)) {
+    return { valid: false, error: "稜塊存在重複或遺失" };
+  }
+
+  // 4. Edge orientation validity & flip sum
+  if (cubieCube.eo.length !== 12) {
+    return { valid: false, error: "稜塊朝向數量不正確" };
+  }
+  let eoSum = 0;
+  for (let i = 0; i < 12; i++) {
+    const o = cubieCube.eo[i];
+    if (typeof o !== "number" || o < 0 || o >= 2 || !Number.isInteger(o)) {
+      return { valid: false, error: "稜塊方向值無效" };
+    }
+    eoSum += o;
+  }
+  if (eoSum % 2 !== 0) {
+    return { valid: false, error: "稜塊方向總和不合法（單稜翻面）" };
+  }
+
+  // 5. Permutation parity check
+  const cpParity = getPermutationParity(cubieCube.cp);
+  const epParity = getPermutationParity(cubieCube.ep);
+  if (cpParity !== epParity) {
+    return { valid: false, error: "置換奇偶性不一致（單獨兩塊對調不可解）" };
+  }
+
+  return { valid: true };
+}
