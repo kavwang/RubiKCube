@@ -14,6 +14,7 @@ A client-side Rubik's Cube teaching and solving tool that runs entirely in the b
 - Facelet color painting, scramble formula input, and random scrambler.
 - **Apple-styled** Light / Dark mode auto-switching.
 - Multi-language support (i18n).
+- **(NEW)** Comprehensive UI/UX ergonomic redesign & accessibility (a11y) enhancements (HUD floating card dynamic progress, horizontal playback layout, Apple-styled dual-ring palette, semantic status bar, and global focus navigation).
 
 The core philosophy of this project is to help users not just "get the answer", but "learn how to restore it step by step". Users can also switch to the fastest solver mode to inspect more efficient solution paths.
 
@@ -62,6 +63,13 @@ The project has been fully upgraded to a modern frontend stack:
   - Significantly fewer moves than the LBL method.
 - **Physical Solvability & Group Theory Validation**: Validates cube states before solving using group theory invariants: corner twist conservation ($\sum co \equiv 0 \pmod 3$), edge flip conservation ($\sum eo \equiv 0 \pmod 2$), piece uniqueness, and permutation parity matching ($\operatorname{parity}(cp) = \operatorname{parity}(ep)$). Accurately detects impossible states such as single-corner twists, single-edge flips, or isolated swaps resulting from physical disassembly or manual miscoloring.
 - Interactive playback controls: step forward/backward, jump to start/end, auto-play.
+
+### UI/UX Ergonomics & Accessibility (a11y) Redesign
+- **Ergonomic Floating HUD Solver Card**: Centered adaptive layout with anti-occlusion positioning, dynamic real-time progress bar reflecting solve completion, and expanded touch targets ($\ge 44\text{px}$) for seamless mobile and desktop interactions.
+- **Refactored Playback Controls**: Intuitive horizontal mental model (Reset ↺, Prev ◀, Auto ▶, Next ▶) in a streamlined 4-column layout with uniform button heights and primary action visual guidance.
+- **Enhanced Color Palette Picker**: Apple-styled dual active rings (offset focus ring), non-color-reliant checkmark (`✓`) indicators, white swatch inner shadows, and full WAI-ARIA `radiogroup` / `aria-checked` semantics.
+- **Semantic Status Bar**: Status-driven semantic SVG icons (success, error, warning, info) with pulsing indicator and screen reader friendly `role="status"` / `aria-live="polite"` live announcements.
+- **Global Keyboard Accessibility**: Built-in `:focus-visible` styling for seamless keyboard navigation across interactive elements.
 
 ---
 
@@ -186,6 +194,7 @@ npm run test:e2e:ui   # Run E2E tests with Playwright UI
 #### E2E Tests (Playwright)
 - Simulates real user interactions within the browser.
 - Ensures UI interactions, routing, scrambling, and playback functions work correctly.
+- **UI/UX P0 & P1 Ergonomics Verification**: Validates color palette radiogroup semantics & checkmarks, status bar SVG icons & a11y attributes, playback controls 4-column layout & touch target expansion, and HUD floating card centered positioning & dynamic progress bar animation.
 
 ---
 
