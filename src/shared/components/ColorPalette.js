@@ -34,14 +34,27 @@ export class ColorPalette {
 
   render() {
     this.paletteEl = createElement('div', {
-      className: 'grid grid-cols-3 gap-2 w-full color-palette-grid'
+      className: 'grid grid-cols-3 gap-2 w-full color-palette-grid',
+      role: 'radiogroup',
+      'aria-label': i18n.t('colors.palette') || 'Color Palette'
     });
 
     Object.entries(PALETTE_COLORS).forEach(([key, info]) => {
+      const isWhite = key === 'U';
+      const swatchClasses = [
+        'w-4 h-4 rounded border border-black/10 shrink-0 transition-transform duration-200 flex items-center justify-center',
+        isWhite ? 'shadow-[inset_0_0_0_1px_rgba(0,0,0,0.15)]' : ''
+      ].filter(Boolean).join(' ');
+
+      const checkColorClass = (key === 'U' || key === 'D') ? 'text-black/80' : 'text-white';
+      const checkmark = createElement('span', {
+        className: `checkmark text-[10px] leading-none font-bold select-none ${checkColorClass} hidden`
+      }, ['✓']);
+
       const swatch = createElement('span', {
-        className: 'w-4 h-4 rounded border border-black/10 shrink-0 transition-transform duration-200',
+        className: swatchClasses,
         style: { backgroundColor: info.hex }
-      });
+      }, [checkmark]);
 
       const label = createElement('span', {
         className: 'text-xs font-medium text-text-primary',
@@ -50,15 +63,19 @@ export class ColorPalette {
         `${i18n.t(info.nameKey)} (${key})`
       ]);
 
+      const isSelected = key === this.activeColor;
+
       const btn = createElement('button', {
-        className: 'btn-apple flex items-center justify-start gap-2.5 px-3 py-2 rounded-xl border border-border-primary hover:border-accent-blue/30 transition-all duration-200',
+        role: 'radio',
+        'aria-checked': isSelected ? 'true' : 'false',
+        className: 'btn-apple touch-target-expand flex items-center justify-start gap-2.5 px-3 py-2 rounded-xl border border-border-primary hover:border-accent-blue/30 transition-all duration-200',
         onclick: () => this.select(key)
       }, [
         swatch,
         label
       ]);
 
-      this.buttons[key] = { btn, swatch, label };
+      this.buttons[key] = { btn, swatch, label, checkmark };
       this.paletteEl.appendChild(btn);
     });
 
@@ -67,13 +84,34 @@ export class ColorPalette {
   }
 
   updateUI() {
-    Object.entries(this.buttons).forEach(([key, { btn, swatch }]) => {
-      if (key === this.activeColor) {
-        btn.classList.add('border-accent-blue/60', 'bg-accent-blue/5', 'dark:bg-accent-blue/10');
+    Object.entries(this.buttons).forEach(([key, { btn, swatch, checkmark }]) => {
+      const isSelected = key === this.activeColor;
+      btn.setAttribute('aria-checked', isSelected ? 'true' : 'false');
+
+      if (isSelected) {
+        btn.classList.add(
+          'ring-2',
+          'ring-accent-blue',
+          'ring-offset-2',
+          'ring-offset-surface-card',
+          'border-accent-blue/60',
+          'bg-accent-blue/5',
+          'dark:bg-accent-blue/10'
+        );
         swatch.classList.add('scale-110');
+        if (checkmark) checkmark.classList.remove('hidden');
       } else {
-        btn.classList.remove('border-accent-blue/60', 'bg-accent-blue/5', 'dark:bg-accent-blue/10');
+        btn.classList.remove(
+          'ring-2',
+          'ring-accent-blue',
+          'ring-offset-2',
+          'ring-offset-surface-card',
+          'border-accent-blue/60',
+          'bg-accent-blue/5',
+          'dark:bg-accent-blue/10'
+        );
         swatch.classList.remove('scale-110');
+        if (checkmark) checkmark.classList.add('hidden');
       }
     });
   }

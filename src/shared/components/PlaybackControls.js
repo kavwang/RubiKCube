@@ -34,60 +34,55 @@ export class PlaybackControls {
   }
 
   render() {
-    // Container for playback buttons
+    // Integrated 4-button horizontal grid
     this.wrapper = createElement('div', {
-      className: 'flex flex-col gap-3 w-full'
+      className: 'grid grid-cols-4 gap-2 w-full select-none'
     });
 
-    // Sub-container for Next / Auto main actions
-    const mainActions = createElement('div', {
-      className: 'grid grid-cols-2 gap-3'
-    });
-
-    this.nextBtn = createElement('button', {
-      className: 'btn-apple btn-apple-primary flex items-center justify-center gap-2 h-11 text-sm font-semibold rounded-xl',
-      onclick: () => this.options.onNext && this.options.onNext()
-    }, [
-      this.createPlayIcon(),
-      createElement('span', { 'data-i18n': 'common.nextStep' }, [i18n.t('common.nextStep')])
-    ]);
-
-    this.autoBtn = createElement('button', {
-      className: 'btn-apple flex items-center justify-center gap-2 h-11 text-sm font-semibold rounded-xl border border-border-primary',
-      onclick: () => this.options.onAutoToggle && this.options.onAutoToggle()
-    }, [
-      this.createAutoIcon(),
-      createElement('span', { 'data-i18n': 'common.autoPlay' }, [i18n.t('common.autoPlay')])
-    ]);
-
-    mainActions.appendChild(this.nextBtn);
-    mainActions.appendChild(this.autoBtn);
-    this.wrapper.appendChild(mainActions);
-
-    // Sub-container for Reset / Prev secondary actions
-    const secondaryActions = createElement('div', {
-      className: 'grid grid-cols-2 gap-3'
-    });
-
+    // 1. Reset Button [ ↺ 重設 ]
     this.resetBtn = createElement('button', {
-      className: 'btn-apple flex items-center justify-center gap-2 h-10 text-xs font-medium rounded-lg border border-border-primary',
+      className: 'btn-apple touch-target-expand flex items-center justify-center gap-1 sm:gap-1.5 h-11 px-1 sm:px-2 text-xs font-medium rounded-xl border border-border-primary',
+      title: i18n.t('common.resetPlay'),
       onclick: () => this.options.onReset && this.options.onReset()
     }, [
       this.createResetIcon(),
-      createElement('span', { 'data-i18n': 'common.resetPlay' }, [i18n.t('common.resetPlay')])
+      createElement('span', { 'data-i18n': 'common.resetPlay', className: 'truncate' }, [i18n.t('common.resetPlay')])
     ]);
 
+    // 2. Prev Button [ ◀ 上一步 ]
     this.prevBtn = createElement('button', {
-      className: 'btn-apple flex items-center justify-center gap-2 h-10 text-xs font-medium rounded-lg border border-border-primary',
+      className: 'btn-apple touch-target-expand flex items-center justify-center gap-1 sm:gap-1.5 h-11 px-1 sm:px-2 text-xs font-medium rounded-xl border border-border-primary',
+      title: i18n.t('common.prevStep'),
       onclick: () => this.options.onPrev && this.options.onPrev()
     }, [
       this.createPrevIcon(),
-      createElement('span', { 'data-i18n': 'common.prevStep' }, [i18n.t('common.prevStep')])
+      createElement('span', { 'data-i18n': 'common.prevStep', className: 'truncate' }, [i18n.t('common.prevStep')])
     ]);
 
-    secondaryActions.appendChild(this.resetBtn);
-    secondaryActions.appendChild(this.prevBtn);
-    this.wrapper.appendChild(secondaryActions);
+    // 3. Auto Button [ ▶ 自動播放 ]
+    this.autoBtn = createElement('button', {
+      className: 'btn-apple touch-target-expand flex items-center justify-center gap-1 sm:gap-1.5 h-11 px-1 sm:px-2 text-xs font-medium rounded-xl border border-border-primary',
+      title: i18n.t('common.autoPlay'),
+      onclick: () => this.options.onAutoToggle && this.options.onAutoToggle()
+    }, [
+      this.createAutoIcon(),
+      createElement('span', { 'data-i18n': 'common.autoPlay', className: 'truncate' }, [i18n.t('common.autoPlay')])
+    ]);
+
+    // 4. Next Button [ 下一步 ▶ (藍色主按鈕) ]
+    this.nextBtn = createElement('button', {
+      className: 'btn-apple btn-apple-primary touch-target-expand flex items-center justify-center gap-1 sm:gap-1.5 h-11 px-1 sm:px-2 text-xs font-semibold rounded-xl',
+      title: i18n.t('common.nextStep'),
+      onclick: () => this.options.onNext && this.options.onNext()
+    }, [
+      createElement('span', { 'data-i18n': 'common.nextStep', className: 'truncate' }, [i18n.t('common.nextStep')]),
+      this.createPlayIcon()
+    ]);
+
+    this.wrapper.appendChild(this.resetBtn);
+    this.wrapper.appendChild(this.prevBtn);
+    this.wrapper.appendChild(this.autoBtn);
+    this.wrapper.appendChild(this.nextBtn);
 
     this.container.appendChild(this.wrapper);
     this.updateUI();
@@ -104,13 +99,13 @@ export class PlaybackControls {
 
     // Update Auto button text/style when playing
     const textSpan = this.autoBtn.querySelector('span');
-    const iconContainer = this.autoBtn.querySelector('svg');
 
     if (this.playing) {
       if (textSpan) {
         textSpan.textContent = i18n.t('common.stopPlay');
         textSpan.setAttribute('data-i18n', 'common.stopPlay');
       }
+      this.autoBtn.title = i18n.t('common.stopPlay');
       this.autoBtn.classList.add('bg-apple-danger', 'text-red-500', 'border-red-200/20');
       this.autoBtn.innerHTML = '';
       this.autoBtn.appendChild(this.createStopIcon());
@@ -120,6 +115,7 @@ export class PlaybackControls {
         textSpan.textContent = i18n.t('common.autoPlay');
         textSpan.setAttribute('data-i18n', 'common.autoPlay');
       }
+      this.autoBtn.title = i18n.t('common.autoPlay');
       this.autoBtn.classList.remove('bg-apple-danger', 'text-red-500', 'border-red-200/20');
       this.autoBtn.innerHTML = '';
       this.autoBtn.appendChild(this.createAutoIcon());
@@ -129,14 +125,23 @@ export class PlaybackControls {
 
   updateLabels() {
     if (!this.nextBtn) return;
-    this.nextBtn.querySelector('span').textContent = i18n.t('common.nextStep');
-    this.prevBtn.querySelector('span').textContent = i18n.t('common.prevStep');
-    this.resetBtn.querySelector('span').textContent = i18n.t('common.resetPlay');
+    const nextSpan = this.nextBtn.querySelector('span');
+    if (nextSpan) nextSpan.textContent = i18n.t('common.nextStep');
+    this.nextBtn.title = i18n.t('common.nextStep');
+
+    const prevSpan = this.prevBtn.querySelector('span');
+    if (prevSpan) prevSpan.textContent = i18n.t('common.prevStep');
+    this.prevBtn.title = i18n.t('common.prevStep');
+
+    const resetSpan = this.resetBtn.querySelector('span');
+    if (resetSpan) resetSpan.textContent = i18n.t('common.resetPlay');
+    this.resetBtn.title = i18n.t('common.resetPlay');
     
     const textSpan = this.autoBtn.querySelector('span');
     if (textSpan) {
       textSpan.textContent = this.playing ? i18n.t('common.stopPlay') : i18n.t('common.autoPlay');
     }
+    this.autoBtn.title = this.playing ? i18n.t('common.stopPlay') : i18n.t('common.autoPlay');
   }
 
   createPlayIcon() {

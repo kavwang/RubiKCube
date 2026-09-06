@@ -68,9 +68,9 @@ export class FloatingSolverCard {
       'data-i18n': key
     }, [i18n.t(key) || defaultText]);
 
-    // Single row horizontal floating pill at the top-2 using predefined theme-adaptive card-apple
+    // Centered horizontal floating card avoiding canvas FPS counter overlap
     this.el = createElement('div', {
-      className: 'absolute top-2 left-2 right-2 p-1.5 px-3 card-apple text-text-primary flex items-center justify-between z-30 hidden opacity-0 translate-y-[-8px] select-none'
+      className: 'absolute top-3 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[440px] p-2 px-3.5 card-apple card-hud text-text-primary flex items-center justify-between z-30 hidden opacity-0 translate-y-[-8px] transition-all duration-300 select-none overflow-hidden'
     });
 
     // Left side: Step info & current move
@@ -101,11 +101,11 @@ export class FloatingSolverCard {
     });
 
     this.resetBtn = createElement('button', {
-      className: 'btn-apple border border-border-primary shrink-0',
+      className: 'btn-apple border border-border-primary shrink-0 touch-target-expand',
       title: i18n.t('common.resetPlay'),
       style: {
-        width: '30px',
-        height: '30px',
+        width: '36px',
+        height: '36px',
         padding: '0'
       },
       onclick: (e) => {
@@ -118,11 +118,11 @@ export class FloatingSolverCard {
     ]);
 
     this.prevBtn = createElement('button', {
-      className: 'btn-apple border border-border-primary shrink-0',
+      className: 'btn-apple border border-border-primary shrink-0 touch-target-expand',
       title: i18n.t('common.prevStep'),
       style: {
-        width: '30px',
-        height: '30px',
+        width: '36px',
+        height: '36px',
         padding: '0'
       },
       onclick: (e) => {
@@ -135,11 +135,11 @@ export class FloatingSolverCard {
     ]);
 
     this.nextBtn = createElement('button', {
-      className: 'btn-apple btn-apple-primary shrink-0',
+      className: 'btn-apple btn-apple-primary shrink-0 touch-target-expand',
       title: i18n.t('common.nextStep'),
       style: {
-        width: '30px',
-        height: '30px',
+        width: '36px',
+        height: '36px',
         padding: '0'
       },
       onclick: (e) => {
@@ -152,11 +152,11 @@ export class FloatingSolverCard {
     ]);
 
     this.autoBtn = createElement('button', {
-      className: 'btn-apple border border-border-primary shrink-0',
+      className: 'btn-apple border border-border-primary shrink-0 touch-target-expand',
       style: {
-        height: '30px',
-        padding: '0 10px',
-        fontSize: '10px',
+        height: '36px',
+        padding: '0 12px',
+        fontSize: '11px',
         fontWeight: '600'
       },
       onclick: (e) => {
@@ -173,6 +173,17 @@ export class FloatingSolverCard {
     controlsContainer.appendChild(this.autoBtn);
     this.el.appendChild(controlsContainer);
 
+    // Micro progress bar (2.5px) along the bottom edge
+    this.progressBar = createElement('div', {
+      className: 'absolute bottom-0 left-0 right-0 h-[2.5px] bg-black/5 dark:bg-white/10 overflow-hidden'
+    });
+    this.progressFill = createElement('div', {
+      className: 'h-full bg-accent-blue transition-all duration-300 ease-out',
+      style: { width: '0%' }
+    });
+    this.progressBar.appendChild(this.progressFill);
+    this.el.appendChild(this.progressBar);
+
     this.container.appendChild(this.el);
   }
 
@@ -183,8 +194,19 @@ export class FloatingSolverCard {
       this.stepTitleEl.textContent = '0/0';
       this.moveCodeEl.textContent = '-';
       this.moveDescEl.textContent = i18n.t('status.solveReady');
+      if (this.progressFill) {
+        this.progressFill.style.width = '0%';
+      }
       this.show(false);
       return;
+    }
+
+    // Dynamic progress bar update
+    const progressPercent = this.moves.length > 0
+      ? Math.min(100, Math.max(0, (this.currentStep / this.moves.length) * 100))
+      : 0;
+    if (this.progressFill) {
+      this.progressFill.style.width = `${progressPercent}%`;
     }
 
     // Update Counter

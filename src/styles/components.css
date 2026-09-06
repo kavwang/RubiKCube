@@ -58,6 +58,30 @@
   transform: none;
 }
 
+/* Global Keyboard Accessibility Focus Ring */
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--surface-bg), 0 0 0 4px #007aff !important;
+}
+
+/* Touch Target Expansion (>= 44x44px for accessibility) */
+.touch-target-expand {
+  position: relative;
+}
+
+.touch-target-expand::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  min-width: 44px;
+  min-height: 44px;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+}
+
 /* Glassmorphism Cards */
 .card-apple {
   background-color: var(--surface-card);
@@ -69,6 +93,11 @@
   transition: transform 0.3s cubic-bezier(0.25, 0.1, 0.25, 1), box-shadow 0.3s cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
+.dark .card-apple {
+  box-shadow: var(--shadow-apple), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
 /* Control Panel */
 .panel-apple {
   background-color: var(--surface-panel);
@@ -77,6 +106,27 @@
   border: 1px solid var(--border-primary);
   box-shadow: var(--shadow-apple);
   transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.dark .panel-apple {
+  box-shadow: var(--shadow-apple), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* HUD Card */
+.card-hud {
+  background-color: var(--surface-card);
+  backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
+  -webkit-backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
+  border: 1px solid var(--border-primary);
+  border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.dark .card-hud {
+  background-color: rgba(30, 30, 32, 0.85);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
 }
 
 /* Input / Textarea */
