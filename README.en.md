@@ -60,6 +60,7 @@ The project has been fully upgraded to a modern frontend stack:
   - Uses a self-developed Kociemba 2-phase algorithm to search for near-optimal paths.
   - Solves any scrambled state in ~21 moves on average.
   - Significantly fewer moves than the LBL method.
+- **Physical Solvability & Group Theory Validation**: Validates cube states before solving using group theory invariants: corner twist conservation ($\sum co \equiv 0 \pmod 3$), edge flip conservation ($\sum eo \equiv 0 \pmod 2$), piece uniqueness, and permutation parity matching ($\operatorname{parity}(cp) = \operatorname{parity}(ep)$). Accurately detects impossible states such as single-corner twists, single-edge flips, or isolated swaps resulting from physical disassembly or manual miscoloring.
 - Interactive playback controls: step forward/backward, jump to start/end, auto-play.
 
 ---
@@ -174,6 +175,7 @@ npm run test:e2e:ui   # Run E2E tests with Playwright UI
 - Clockwise & counterclockwise move cancellations.
 - **Two-Phase cubie properties** (rotation transitions, move cancellations).
 - **Two-Phase coordinate maps** (get/set consistency for Twist, Flip, UDSlice, CornerPerm, EdgePerm, UDSlicePerm).
+- **Two-Phase physical solvability validation** (group theory parity checks, corner twist and edge flip conservation, invalid state rejection).
 
 #### Smoke Tests
 - Runs 50 random scrambles through both LBL and Kociemba solvers (for 3x3) and LBL/Optimal solvers (for 2x2).

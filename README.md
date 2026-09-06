@@ -60,6 +60,7 @@
   - 採用自行開發的 Kociemba 兩階段演算法，直接搜尋接近最佳解
   - 平均約 21 步即可還原任意打亂狀態
   - 步數遠少於 LBL 分層解法
+- **魔方物理可解性驗證**：求解前自動進行嚴格群論驗證，包含角塊方向守恆（單角扭轉偵測，$\sum co \equiv 0 \pmod 3$）、稜塊方向守恆（單稜翻轉偵測，$\sum eo \equiv 0 \pmod 2$）、塊體唯一性與置換奇偶性校驗（$\operatorname{parity}(cp) = \operatorname{parity}(ep)$，防止單獨兩塊對調），確保實體魔方組裝或輸入錯誤時能精準防護並給出錯誤回報
 - 可逐步播放、單步前進／後退、跳回打亂起點
 
 ---
@@ -174,6 +175,7 @@ npm run test:e2e:ui   # 執行 E2E 測試並開啟 Playwright UI
 - 順時針與逆時針轉動是否能互相抵消
 - **Two-Phase 方塊特性測試**（旋轉運算、操作相消）
 - **Two-Phase 六大座標系統測試**（Twist、Flip、UDSlice、CornerPerm、EdgePerm、UDSlicePerm 的一致性）
+- **Two-Phase 魔方物理可解性與群論驗證**（角塊扭轉、稜塊翻轉守恆、置換奇偶性驗證與非法狀態攔截）
 
 #### 冒煙測試（Smoke Test）
 - 針對 2x2 與 3x3 的 LBL 與速解，各執行 50 輪隨機打亂測試
