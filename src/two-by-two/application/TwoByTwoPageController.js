@@ -21,6 +21,7 @@ export class TwoByTwoPageController {
     // Solver Web Worker
     this.solverWorker = new Worker(new URL("./two-by-two-solver.worker.js", import.meta.url), { type: "module" });
     this.solverWorker.onmessage = this.handleWorkerMessage.bind(this);
+    this.solverWorker.onerror = this.handleWorkerError.bind(this);
 
     this.solutionMoves = [];
     this.solutionPhases = [];
@@ -113,7 +114,7 @@ export class TwoByTwoPageController {
   }
 
   handlePanelCollapse(collapsed) {
-    const viewerSection = document.getElementById("viewer")?.parentElement;
+    const viewerSection = byId("viewer", this.doc)?.parentElement;
     if (!viewerSection) return;
     if (collapsed) {
       viewerSection.classList.remove('h-[48vh]');
@@ -122,6 +123,14 @@ export class TwoByTwoPageController {
       viewerSection.classList.remove('h-[calc(100dvh-76px-64px)]');
       viewerSection.classList.add('h-[48vh]');
     }
+  }
+
+  handleWorkerError(error) {
+    this.animationBusy = false;
+    this.updateControlsState();
+    this.clearSolutionView();
+    const msg = error?.message || "Worker error";
+    this.pageView.statusBar.setStatus("status.solverErrorGeneric", { msg }, "error");
   }
 
   setSolverMethod(method) {

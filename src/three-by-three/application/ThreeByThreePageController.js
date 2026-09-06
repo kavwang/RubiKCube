@@ -32,6 +32,7 @@ export class ThreeByThreePageController {
     // Solver Worker
     this.solverWorker = new Worker(new URL("./three-by-three-solver.worker.js", import.meta.url), { type: "module" });
     this.solverWorker.onmessage = this.handleSolverResponse.bind(this);
+    this.solverWorker.onerror = this.handleSolverError.bind(this);
 
     // i18n setup
     i18n.init();
@@ -93,7 +94,7 @@ export class ThreeByThreePageController {
   }
 
   handlePanelCollapse(collapsed) {
-    const viewerSection = document.getElementById("viewer")?.parentElement;
+    const viewerSection = byId("viewer", this.doc)?.parentElement;
     if (!viewerSection) return;
     if (collapsed) {
       viewerSection.classList.remove('h-[48vh]');
@@ -102,6 +103,14 @@ export class ThreeByThreePageController {
       viewerSection.classList.remove('h-[calc(100dvh-76px-64px)]');
       viewerSection.classList.add('h-[48vh]');
     }
+  }
+
+  handleSolverError(error) {
+    this.animationBusy = false;
+    this.updateControlsState();
+    this.clearSolutionView();
+    const msg = error?.message || "Worker error";
+    this.pageView.statusBar.setStatus("status.solverErrorGeneric", { msg }, "error");
   }
 
   setSolverMethod(method) {

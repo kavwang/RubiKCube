@@ -176,7 +176,7 @@ export class ThreeByThreePageView {
     this.playbackControls.show(false); // Hide playback buttons initially in edit mode
 
     // Create floating solver card overlay on viewer container parent
-    const container = document.getElementById("viewer");
+    const container = byId("viewer", this.doc);
     this.floatingCard = new FloatingSolverCard(container.parentElement, {
       onReset: () => this.callbacks.onResetPlay?.(),
       onPrev: () => this.callbacks.onPlayPrev?.(),
