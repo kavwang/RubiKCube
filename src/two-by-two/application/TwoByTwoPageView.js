@@ -59,6 +59,16 @@ export class TwoByTwoPageView {
     }, [i18n.t("status.editReady")]);
     this.editPanelEl.appendChild(editHint);
 
+    this.cameraScanBtn = createElement("button", {
+      type: "button",
+      className: "btn-apple flex items-center justify-center gap-2 h-11 text-sm font-semibold rounded-xl border border-accent-blue/40 bg-accent-blue/15 text-accent-blue hover:bg-accent-blue/20 w-full",
+      onclick: () => this.callbacks.onCameraScan?.()
+    }, [
+      this.createCameraIcon(),
+      createElement("span", { "data-i18n": "camera.scanBtn" }, [i18n.t("camera.scanBtn")])
+    ]);
+    this.editPanelEl.appendChild(this.cameraScanBtn);
+
     this.palette = new ColorPalette(this.editPanelEl, {
       activeColor: "U",
       onColorSelect: (colorKey) => {
@@ -69,16 +79,6 @@ export class TwoByTwoPageView {
     const editActions = createElement("div", {
       className: "flex flex-col gap-2.5 w-full mt-2"
     });
-
-    this.cameraScanBtn = createElement("button", {
-      type: "button",
-      className: "btn-apple flex items-center justify-center gap-2 h-11 text-sm font-semibold rounded-xl border border-accent-blue/30 bg-accent-blue/10 text-accent-blue hover:bg-accent-blue/15 w-full",
-      onclick: () => this.callbacks.onCameraScan?.()
-    }, [
-      this.createCameraIcon(),
-      createElement("span", { "data-i18n": "camera.scanBtn" }, [i18n.t("camera.scanBtn")])
-    ]);
-    editActions.appendChild(this.cameraScanBtn);
 
     this.randomBtn = createElement("button", {
       className: "btn-apple flex items-center justify-center gap-2 h-11 text-sm font-semibold rounded-xl border border-border-primary w-full",

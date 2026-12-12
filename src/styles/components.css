@@ -1,5 +1,5 @@
 /* Apple Style Component Styling */
-
+@layer components {
 /* Buttons */
 .btn-apple {
   display: inline-flex;
@@ -245,4 +245,5 @@ input:checked + .slider-apple {
 
 input:checked + .slider-apple:before {
   transform: translateX(20px);
+}
 }

@@ -49,6 +49,7 @@ test.describe('Camera Scanner Modal (Fake MediaStream)', () => {
 
     const scanBtn = page.locator('button:has([data-i18n="camera.scanBtn"])');
     await expect(scanBtn).toBeVisible();
+    await expect(scanBtn).toBeInViewport();
     await scanBtn.click();
 
     const dialog = page.locator('div[role="dialog"]');
@@ -97,5 +98,22 @@ test.describe('Camera Scanner Modal (Fake MediaStream)', () => {
 
     await expect(dialog).toBeHidden();
     await expect(page.locator('.statusBar p')).toContainText(/已套用相機掃描結果|Applied camera scan/);
+  });
+
+  test('3x3 camera scan button should be immediately visible in viewport without scrolling', async ({ page }) => {
+    await page.goto('/three-by-three.html');
+
+    const isMobile = test.info().project.name.includes('mobile');
+    if (isMobile) {
+      const toggleBtn = page.locator('#togglePanelBtn');
+      const text = await toggleBtn.innerText();
+      if (text.includes('展開') || text.includes('Expand')) {
+        await toggleBtn.click();
+      }
+    }
+
+    const scanBtn = page.locator('button:has([data-i18n="camera.scanBtn"])');
+    await expect(scanBtn).toBeVisible();
+    await expect(scanBtn).toBeInViewport();
   });
 });
