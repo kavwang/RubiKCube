@@ -122,5 +122,29 @@
     "bowtie": "Bowtie (L 字)",
     "adjacent": "相鄰角塊交換 (T-perm)",
     "diagonal": "對角角塊交換 (Y-perm)"
+  },
+  "camera": {
+    "scanBtn": "視訊掃描",
+    "title": "相機掃描魔方",
+    "close": "關閉相機",
+    "switchCamera": "切換鏡頭",
+    "toggleTorch": "補光燈",
+    "autoCapture": "穩定自動擷取",
+    "captureFace": "擷取此面",
+    "recapture": "重拍此面",
+    "applyToCube": "套用到方塊",
+    "guideFace": "掃描 {{face}} 面（{{color}}）",
+    "guideTop": "請將 {{top}}（{{topColor}}）朝上方",
+    "guideAllDone": "6 面皆已掃描！可檢查下方預覽或直接套用。",
+    "hintAlign": "請將魔方對齊中央方框，保持光線均勻避免反光",
+    "tapToFix": "若單格辨識有誤，先點選色票再點預覽格修正",
+    "progress": "已掃描 {{done}} / 6 面",
+    "stableReady": "畫面穩定，可擷取",
+    "waitingStable": "對準方格中...",
+    "errPermission": "無法取得相機權限，請在瀏覽器設定中允許相機存取。",
+    "errNotFound": "找不到可用的攝影機裝置。",
+    "errInsecure": "相機功能需要 HTTPS 安全連線環境（或 localhost）。",
+    "errGeneric": "無法開啟相機：{{msg}}",
+    "appliedSuccess": "已套用相機掃描結果！請檢查無誤後切至「開始解題」。"
   }
 }

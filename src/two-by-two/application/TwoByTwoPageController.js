@@ -8,6 +8,7 @@ import { TwoByTwoPageView } from "./TwoByTwoPageView.js";
 import i18n from "../../i18n/i18n.js";
 import { byId, bindPlaybackShortcuts } from "../../shared/utils/dom-helpers.js";
 import { translateDomainError2x2 } from "../../shared/utils/error-helpers.js";
+import { CameraScannerModal } from "../../shared/components/CameraScannerModal.js";
 
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -43,6 +44,7 @@ export class TwoByTwoPageController {
     // Setup UI components via View
     this.pageView = new TwoByTwoPageView(this.doc, {
       onModeChange: (mode) => { if (!this.animationBusy) this.setMode(mode); },
+      onCameraScan: () => this.openCameraScanner(),
       onColorSelect: (colorKey) => { this.selectedFace = colorKey; },
       onRandomScramble: () => this.handleRandomScramble(),
       onFillSolved: () => this.handleFillSolved(),
@@ -165,6 +167,24 @@ export class TwoByTwoPageController {
     this.view.setStickerState(blank);
     this.clearSolutionView();
     this.pageView.statusBar.setStatus("status.clearedInfo", {}, "warning");
+  }
+
+  openCameraScanner() {
+    if (this.animationBusy) return;
+    const modal = new CameraScannerModal({
+      doc: this.doc,
+      size: 2,
+      onApply: (scannedState) => {
+        for (const [key, color] of scannedState.entries()) {
+          this.stickerState.set(key, color);
+        }
+        this.view.buildCubeFromState(this.stickerState);
+        this.view.clearHighlights();
+        this.clearSolutionView();
+        this.pageView.statusBar.setStatus("camera.appliedSuccess", {}, "success");
+      }
+    });
+    modal.open();
   }
 
   solveCurrentState() {

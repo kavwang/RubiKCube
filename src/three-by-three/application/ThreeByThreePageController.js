@@ -6,6 +6,7 @@ import { ThreeByThreePageView } from "./ThreeByThreePageView.js";
 import i18n from "../../i18n/i18n.js";
 import { byId, bindPlaybackShortcuts } from "../../shared/utils/dom-helpers.js";
 import { translateDomainError3x3 } from "../../shared/utils/error-helpers.js";
+import { CameraScannerModal } from "../../shared/components/CameraScannerModal.js";
 
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -43,6 +44,7 @@ export class ThreeByThreePageController {
       onModeChange: (mode) => { if (!this.animationBusy) this.setMode(mode); },
       onScrambleInput: () => { this.formulaDirty = true; },
       onApplyScramble: (value) => this.applyScrambleFromInput(value),
+      onCameraScan: () => this.openCameraScanner(),
       onColorSelect: (colorKey) => { this.selectedFace = colorKey; },
       onRandomScramble: () => this.handleRandomScramble(),
       onFillSolved: () => this.handleFillSolved(),
@@ -144,6 +146,27 @@ export class ThreeByThreePageController {
     this.view.clearHighlights();
     this.clearSolutionView();
     this.pageView.statusBar.setStatus("status.clearedInfo", {}, "warning");
+  }
+
+  openCameraScanner() {
+    if (this.animationBusy) return;
+    const modal = new CameraScannerModal({
+      doc: this.doc,
+      size: 3,
+      onApply: (scannedState) => {
+        this.cubeSource = "manual";
+        this.formulaDirty = false;
+        this.resetToSolvedState();
+        for (const [key, color] of scannedState.entries()) {
+          this.stickerState.set(key, color);
+        }
+        this.view.setStickerState(this.stickerState);
+        this.view.clearHighlights();
+        this.clearSolutionView();
+        this.pageView.statusBar.setStatus("camera.appliedSuccess", {}, "success");
+      }
+    });
+    modal.open();
   }
 
   resetToSolvedState() {

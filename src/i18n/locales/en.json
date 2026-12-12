@@ -122,5 +122,29 @@
     "bowtie": "Bowtie (L-shape)",
     "adjacent": "Adjacent Swapping (T-perm)",
     "diagonal": "Diagonal Swapping (Y-perm)"
+  },
+  "camera": {
+    "scanBtn": "Camera Scan",
+    "title": "Camera Cube Scanner",
+    "close": "Close Camera",
+    "switchCamera": "Switch Camera",
+    "toggleTorch": "Flashlight",
+    "autoCapture": "Auto Capture",
+    "captureFace": "Capture Face",
+    "recapture": "Rescan Face",
+    "applyToCube": "Apply to Cube",
+    "guideFace": "Scan {{face}} face ({{color}})",
+    "guideTop": "Keep {{top}} ({{topColor}}) facing UP",
+    "guideAllDone": "All 6 faces scanned! Review below or apply to cube.",
+    "hintAlign": "Align the cube face inside the grid and avoid harsh glare",
+    "tapToFix": "Tap a color dot then tap a cell below to fix misreads",
+    "progress": "{{done}} / 6 faces scanned",
+    "stableReady": "Steady — ready to capture",
+    "waitingStable": "Aligning grid...",
+    "errPermission": "Camera permission denied. Please allow camera access in browser settings.",
+    "errNotFound": "No camera device found on this device.",
+    "errInsecure": "Camera access requires HTTPS (or localhost).",
+    "errGeneric": "Failed to open camera: {{msg}}",
+    "appliedSuccess": "Applied camera scan! Verify colors and switch to Solve Mode."
   }
 }

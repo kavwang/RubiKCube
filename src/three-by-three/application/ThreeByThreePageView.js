@@ -101,6 +101,16 @@ export class ThreeByThreePageView {
       className: "flex flex-col gap-2.5 w-full mt-2"
     });
 
+    this.cameraScanBtn = createElement("button", {
+      type: "button",
+      className: "btn-apple flex items-center justify-center gap-2 h-11 text-sm font-semibold rounded-xl border border-accent-blue/30 bg-accent-blue/10 text-accent-blue hover:bg-accent-blue/15 w-full",
+      onclick: () => this.callbacks.onCameraScan?.()
+    }, [
+      this.createCameraIcon(),
+      createElement("span", { "data-i18n": "camera.scanBtn" }, [i18n.t("camera.scanBtn")])
+    ]);
+    editActions.appendChild(this.cameraScanBtn);
+
     this.randomBtn = createElement("button", {
       className: "btn-apple flex items-center justify-center gap-2 h-11 text-sm font-semibold rounded-xl border border-border-primary w-full",
       onclick: () => this.callbacks.onRandomScramble?.()
@@ -216,7 +226,7 @@ export class ThreeByThreePageView {
 
   updateControlsState(animationBusy, hasSolution, playing, currentStep) {
     const elementsToDisable = [
-      this.randomBtn, this.applyBtn, this.fillSolvedBtn, this.clearBtn, this.solveBtn
+      this.cameraScanBtn, this.randomBtn, this.applyBtn, this.fillSolvedBtn, this.clearBtn, this.solveBtn
     ];
     elementsToDisable.forEach(el => {
       if (el) el.disabled = animationBusy;
@@ -256,6 +266,21 @@ export class ThreeByThreePageView {
     svg.setAttribute("class", "w-4 h-4");
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     path.setAttribute("d", "M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 4c.83 0 1.5.67 1.5 1.5S12.83 10 12 10s-1.5-.67-1.5-1.5S11.17 7 12 7zm0 10c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm-5-5c-.83 0-1.5-.67-1.5-1.5S6.17 9 7 9s1.5.67 1.5 1.5S7.83 12 7 12zm10 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z");
+    svg.appendChild(path);
+    return svg;
+  }
+
+  createCameraIcon() {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("class", "w-4 h-4");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    path.setAttribute("d", "M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316zM16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z");
     svg.appendChild(path);
     return svg;
   }
