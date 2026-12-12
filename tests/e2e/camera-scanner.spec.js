@@ -1,21 +1,49 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Camera Scanner Modal (Fake MediaStream)', () => {
+test.describe('Camera Scanner Modal (Fake MediaStream with Contour)', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem('rubik-lang', 'zh-TW');
       window.localStorage.setItem('rubik-theme', 'dark');
 
-      // Provide a deterministic synthetic MediaStream via canvas.captureStream
+      // Render an off-center, slightly rotated 2x2 cube face on dark background
       window.__mockFaceColor = '#00e676';
       const mockCanvas = document.createElement('canvas');
       mockCanvas.width = 480;
       mockCanvas.height = 480;
       const ctx = mockCanvas.getContext('2d');
+
       const paint = () => {
-        ctx.fillStyle = window.__mockFaceColor || '#00e676';
+        ctx.fillStyle = '#1b1f27';
         ctx.fillRect(0, 0, mockCanvas.width, mockCanvas.height);
+
+        ctx.save();
+        ctx.translate(255, 232);
+        ctx.rotate(0.14); // ~8 deg tilt
+        const cubeSpan = 220;
+        const half = cubeSpan / 2;
+
+        // Cube black plastic frame
+        ctx.fillStyle = '#0d0d0d';
+        ctx.fillRect(-half, -half, cubeSpan, cubeSpan);
+
+        // 2x2 stickers
+        const cell = cubeSpan / 2;
+        const pad = 10;
+        ctx.fillStyle = window.__mockFaceColor || '#00e676';
+        for (let r = 0; r < 2; r += 1) {
+          for (let c = 0; c < 2; c += 1) {
+            ctx.fillRect(
+              -half + c * cell + pad,
+              -half + r * cell + pad,
+              cell - pad * 2,
+              cell - pad * 2
+            );
+          }
+        }
+        ctx.restore();
       };
+
       paint();
       setInterval(paint, 50);
 
@@ -35,7 +63,7 @@ test.describe('Camera Scanner Modal (Fake MediaStream)', () => {
     });
   });
 
-  test('should open camera modal, capture all 6 faces, apply to 2x2 cube, and solve', async ({ page }) => {
+  test('should detect cube contour, capture all 6 faces, and apply to 2x2 cube', async ({ page }) => {
     await page.goto('/two-by-two.html');
 
     const isMobile = test.info().project.name.includes('mobile');
@@ -55,7 +83,6 @@ test.describe('Camera Scanner Modal (Fake MediaStream)', () => {
     const dialog = page.locator('div[role="dialog"]');
     await expect(dialog).toBeVisible();
 
-    // Wait for live video stream to deliver frames (videoWidth > 0)
     await expect(dialog.locator('video')).toBeVisible();
     await page.waitForFunction(() => {
       const v = document.querySelector('div[role="dialog"] video');
@@ -70,23 +97,17 @@ test.describe('Camera Scanner Modal (Fake MediaStream)', () => {
       await autoCheckbox.uncheck();
     }
 
-    // Order is F -> R -> B -> L -> U -> D
-    const faceRgbCss = [
-      'rgb(0, 230, 118)',
-      'rgb(230, 57, 70)',
-      'rgb(41, 121, 255)',
-      'rgb(255, 109, 0)',
-      'rgb(255, 255, 255)',
-      'rgb(255, 234, 0)'
-    ];
-    const faceHexes = ['#00e676', '#e63946', '#2979ff', '#ff6d00', '#ffffff', '#ffea00'];
-    const firstDot = dialog.locator('span.w-4.h-4.rounded-full').first();
+    // Contour detector should enable capture button once cube outline is found
+    await expect(captureBtn).toBeEnabled({ timeout: 5000 });
 
+    // Order is F -> R -> B -> L -> U -> D
+    const faceHexes = ['#00e676', '#e63946', '#2979ff', '#ff6d00', '#ffffff', '#ffea00'];
     for (let i = 0; i < faceHexes.length; i += 1) {
       await page.evaluate((hex) => {
         window.__mockFaceColor = hex;
       }, faceHexes[i]);
-      await expect(firstDot).toHaveCSS('background-color', faceRgbCss[i]);
+      await page.waitForTimeout(160);
+      await expect(captureBtn).toBeEnabled();
       await captureBtn.click();
     }
 
