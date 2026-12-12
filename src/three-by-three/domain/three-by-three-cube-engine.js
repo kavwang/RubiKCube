@@ -234,22 +234,6 @@ export function createCubeEngine() {
     return out.join(" ");
   }
 
-  function describeMove(move) {
-    const face = move[0];
-    const faceName = {
-      U: "上層",
-      R: "右層",
-      F: "前層",
-      D: "下層",
-      L: "左層",
-      B: "後層"
-    }[face];
-    let turnText = "順時針 90°";
-    if (move.endsWith("2")) turnText = "180°";
-    else if (move.endsWith("'")) turnText = "逆時針 90°";
-    return `${move}（${faceName} ${turnText}）`;
-  }
-
   function decodeCubeFromStickers(stickerState) {
     const counts = { U: 0, R: 0, F: 0, D: 0, L: 0, B: 0 };
     const out = new Array(54);
@@ -324,7 +308,6 @@ export function createCubeEngine() {
     isCubeSolved,
     parseMoves,
     makeRandomScramble,
-    describeMove,
     decodeCubeFromStickers
   };
 }

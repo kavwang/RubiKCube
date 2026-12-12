@@ -228,8 +228,10 @@ export function getPermutationParity(perm) {
  *   7. Permutation parity agreement (parity(cp) === parity(ep))
  *
  * @param {CubieCube} cubieCube
- * @returns {{ valid: boolean, error?: string }}
+ * @returns {{ valid: boolean, error?: string, twistedCorners?: string[] }}
  */
+const CORNER_NAMES = ["URF", "UFL", "ULB", "UBR", "DFR", "DLF", "DBL", "DRB"];
+
 export function verifyCubieCube(cubieCube) {
   if (!cubieCube || !Array.isArray(cubieCube.cp) || !Array.isArray(cubieCube.co) ||
       !Array.isArray(cubieCube.ep) || !Array.isArray(cubieCube.eo)) {
@@ -265,7 +267,17 @@ export function verifyCubieCube(cubieCube) {
     coSum += o;
   }
   if (coSum % 3 !== 0) {
-    return { valid: false, error: "角塊方向總和不合法（單角扭轉）" };
+    const twistedCorners = [];
+    for (let i = 0; i < 8; i++) {
+      if (cubieCube.co[i] !== 0) {
+        twistedCorners.push(CORNER_NAMES[i]);
+      }
+    }
+    return {
+      valid: false,
+      error: "角塊方向總和不合法（單角扭轉）",
+      twistedCorners
+    };
   }
 
   // 3. Edge uniqueness

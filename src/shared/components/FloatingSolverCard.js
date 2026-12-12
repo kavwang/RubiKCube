@@ -10,6 +10,7 @@ export class FloatingSolverCard {
     this.currentStep = 0;
     this.moves = [];
     this.playing = false;
+    this._hideTimer = null;
     this.init();
   }
 
@@ -36,6 +37,10 @@ export class FloatingSolverCard {
 
   show(visible) {
     this.visible = visible;
+    if (this._hideTimer) {
+      clearTimeout(this._hideTimer);
+      this._hideTimer = null;
+    }
     if (visible && this.moves.length > 0) {
       this.el.classList.remove('hidden');
       // Trigger reflow for slide animation
@@ -44,7 +49,8 @@ export class FloatingSolverCard {
     } else {
       this.el.classList.add('opacity-0', 'translate-y-[-8px]');
       // Wait for transition to hide
-      setTimeout(() => {
+      this._hideTimer = setTimeout(() => {
+        this._hideTimer = null;
         if (!this.visible || this.moves.length === 0) {
           this.el.classList.add('hidden');
         }
@@ -228,16 +234,22 @@ export class FloatingSolverCard {
     }
 
     // Toggle disabled state of buttons
-    this.resetBtn.disabled = (this.currentStep === 0) || this.playing;
-    this.prevBtn.disabled = (this.currentStep === 0) || this.playing;
-    this.nextBtn.disabled = (this.currentStep === this.moves.length) || this.playing;
+    this.syncDisabledState();
 
     this.show(this.visible);
+  }
+
+  syncDisabledState() {
+    if (!this.resetBtn) return;
+    this.resetBtn.disabled = (this.currentStep === 0) || this.playing;
+    this.prevBtn.disabled = (this.currentStep === 0) || this.playing;
+    this.nextBtn.disabled = (this.currentStep >= this.moves.length) || this.playing;
   }
 
   updatePlayState() {
     if (!this.autoBtn) return;
     const label = this.autoBtn.querySelector('span');
+    this.autoBtn.setAttribute('aria-pressed', this.playing ? 'true' : 'false');
     if (this.playing) {
       if (label) label.textContent = i18n.t('common.stopPlay');
       this.autoBtn.classList.add('text-red-500', 'border-red-500/20', 'bg-red-500/5', 'dark:bg-red-500/10');
@@ -248,9 +260,7 @@ export class FloatingSolverCard {
       this.autoBtn.classList.add('bg-black/5', 'dark:bg-white/10');
     }
 
-    this.resetBtn.disabled = this.playing;
-    this.prevBtn.disabled = this.playing;
-    this.nextBtn.disabled = this.playing;
+    this.syncDisabledState();
   }
 
   updateLabels() {

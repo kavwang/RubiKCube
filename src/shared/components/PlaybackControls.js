@@ -60,13 +60,20 @@ export class PlaybackControls {
     ]);
 
     // 3. Auto Button [ ▶ 自動播放 ]
+    this.autoIcon = this.createAutoIcon();
+    this.stopIcon = this.createStopIcon();
+    this.stopIcon.classList.add('hidden');
+    this.autoTextSpan = createElement('span', { 'data-i18n': 'common.autoPlay', className: 'truncate' }, [i18n.t('common.autoPlay')]);
+
     this.autoBtn = createElement('button', {
       className: 'btn-apple touch-target-expand flex items-center justify-center gap-1 sm:gap-1.5 h-11 px-1 sm:px-2 text-xs font-medium rounded-xl border border-border-primary',
       title: i18n.t('common.autoPlay'),
+      'aria-pressed': 'false',
       onclick: () => this.options.onAutoToggle && this.options.onAutoToggle()
     }, [
-      this.createAutoIcon(),
-      createElement('span', { 'data-i18n': 'common.autoPlay', className: 'truncate' }, [i18n.t('common.autoPlay')])
+      this.autoIcon,
+      this.stopIcon,
+      this.autoTextSpan
     ]);
 
     // 4. Next Button [ 下一步 ▶ (藍色主按鈕) ]
@@ -96,30 +103,22 @@ export class PlaybackControls {
     this.prevBtn.disabled = this.disabled || this.playing;
     this.resetBtn.disabled = this.disabled || this.playing;
     this.autoBtn.disabled = this.disabled;
-
-    // Update Auto button text/style when playing
-    const textSpan = this.autoBtn.querySelector('span');
+    this.autoBtn.setAttribute('aria-pressed', this.playing ? 'true' : 'false');
 
     if (this.playing) {
-      if (textSpan) {
-        textSpan.textContent = i18n.t('common.stopPlay');
-        textSpan.setAttribute('data-i18n', 'common.stopPlay');
-      }
+      this.autoTextSpan.textContent = i18n.t('common.stopPlay');
+      this.autoTextSpan.setAttribute('data-i18n', 'common.stopPlay');
       this.autoBtn.title = i18n.t('common.stopPlay');
-      this.autoBtn.classList.add('bg-apple-danger', 'text-red-500', 'border-red-200/20');
-      this.autoBtn.innerHTML = '';
-      this.autoBtn.appendChild(this.createStopIcon());
-      this.autoBtn.appendChild(textSpan);
+      this.autoBtn.classList.add('btn-apple-danger', 'border-red-500/20');
+      this.autoIcon.classList.add('hidden');
+      this.stopIcon.classList.remove('hidden');
     } else {
-      if (textSpan) {
-        textSpan.textContent = i18n.t('common.autoPlay');
-        textSpan.setAttribute('data-i18n', 'common.autoPlay');
-      }
+      this.autoTextSpan.textContent = i18n.t('common.autoPlay');
+      this.autoTextSpan.setAttribute('data-i18n', 'common.autoPlay');
       this.autoBtn.title = i18n.t('common.autoPlay');
-      this.autoBtn.classList.remove('bg-apple-danger', 'text-red-500', 'border-red-200/20');
-      this.autoBtn.innerHTML = '';
-      this.autoBtn.appendChild(this.createAutoIcon());
-      this.autoBtn.appendChild(textSpan);
+      this.autoBtn.classList.remove('btn-apple-danger', 'border-red-500/20');
+      this.autoIcon.classList.remove('hidden');
+      this.stopIcon.classList.add('hidden');
     }
   }
 

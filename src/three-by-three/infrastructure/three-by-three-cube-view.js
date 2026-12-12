@@ -1,96 +1,65 @@
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { FACE_COLORS, LAYER, SPACING } from "../domain/three-by-three-constants.js";
+import { BaseCubeView } from "../../shared/infrastructure/base-cube-view.js";
 
-export class ThreeByThreeCubeView {
+const COORD_TO_CORNER = {
+  "1,1,1": "URF",
+  "-1,1,1": "UFL",
+  "-1,1,-1": "ULB",
+  "1,1,-1": "UBR",
+  "1,-1,1": "DFR",
+  "-1,-1,1": "DLF",
+  "-1,-1,-1": "DBL",
+  "1,-1,-1": "DRB"
+};
+
+export class ThreeByThreeCubeView extends BaseCubeView {
   constructor({ viewerEl, onStickerClick, fpsCounterEl }) {
-    this.viewerEl = viewerEl;
-    this.onStickerClick = onStickerClick;
-    this.fpsCounterEl = fpsCounterEl;
-
-    // FPS tracking
-    this._fpsFrameTimes = [];
-    this._fpsLastUpdate = 0;
-
-    this.scene = new THREE.Scene();
-
-    this.camera = new THREE.PerspectiveCamera(45, viewerEl.clientWidth / viewerEl.clientHeight, 0.1, 100);
-    this.camera.position.set(7, 6, 8);
-
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    this.renderer.setSize(viewerEl.clientWidth, viewerEl.clientHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    viewerEl.appendChild(this.renderer.domElement);
-
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.enableDamping = false;
-    this.controls.minDistance = 5;
-    this.controls.maxDistance = 15;
-    this.controls.addEventListener("change", () => this.render());
+    super({
+      viewerEl,
+      onStickerClick,
+      fpsCounterEl,
+      cameraPos: [7, 6, 8],
+      minDistance: 5,
+      maxDistance: 15
+    });
 
     this.root = new THREE.Group();
     this.scene.add(this.root);
 
-    this.raycaster = new THREE.Raycaster();
-    this.mouse = new THREE.Vector2();
     this.cubies = [];
-    this.stickerMeshes = [];
+    this.cornerCubies = [];
     this.stickerByKey = new Map();
 
     this.bodyGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
-    this.bodyMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.7 });
+    this.sharedBodyMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.7 });
     this.stickerGeo = new THREE.PlaneGeometry(0.78, 0.78);
+    this.stickerMaterials = this.createStickerMaterials();
 
-    this.setupLights();
     this.buildSolvedCube();
-    this.bindEvents();
-    
     this.render();
   }
 
-  setupLights() {
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.4));
-
-    const lightB = new THREE.DirectionalLight(0xffffff, 1.0);
-    lightB.position.set(5, 8, 5);
-    this.scene.add(lightB);
-
-    const tealLight = new THREE.DirectionalLight(0x0ea5e9, 1.5);
-    tealLight.position.set(-6, 3, -6);
-    this.scene.add(tealLight);
-
-    const goldLight = new THREE.DirectionalLight(0xf59e0b, 1.0);
-    goldLight.position.set(6, -2, 6);
-    this.scene.add(goldLight);
-
-    this.movingLight = new THREE.PointLight(0xffffff, 25, 50);
-    this.movingLight.position.set(4, 4, 4);
-    this.scene.add(this.movingLight);
+  createStickerMaterials() {
+    const mats = {
+      null: new THREE.MeshStandardMaterial({ color: 0x2f2f2f, roughness: 0.55 })
+    };
+    for (const [face, hex] of Object.entries(FACE_COLORS)) {
+      mats[face] = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55 });
+    }
+    return mats;
   }
 
-  bindEvents() {
-    this.renderer.domElement.addEventListener("pointerdown", (event) => {
-      const rect = this.renderer.domElement.getBoundingClientRect();
-      this.mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-      this.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-
-      this.raycaster.setFromCamera(this.mouse, this.camera);
-      const hits = this.raycaster.intersectObjects(this.stickerMeshes, false);
-      if (!hits.length) return;
-
-      const sticker = hits[0].object;
-      this.onStickerClick?.(sticker.userData.key);
+  getHighlightableCorners() {
+    return this.cornerCubies.map(({ group, bodyMat }) => {
+      const rx = Math.round(group.position.x / SPACING);
+      const ry = Math.round(group.position.y / SPACING);
+      const rz = Math.round(group.position.z / SPACING);
+      return {
+        cornerName: COORD_TO_CORNER[`${rx},${ry},${rz}`],
+        bodyMat
+      };
     });
-
-    const resizeObserver = new ResizeObserver(() => {
-      if (this.viewerEl.clientWidth && this.viewerEl.clientHeight) {
-        this.camera.aspect = this.viewerEl.clientWidth / this.viewerEl.clientHeight;
-        this.camera.updateProjectionMatrix();
-        this.renderer.setSize(this.viewerEl.clientWidth, this.viewerEl.clientHeight);
-        this.render();
-      }
-    });
-    resizeObserver.observe(this.viewerEl);
   }
 
   buildSolvedCube() {
@@ -100,7 +69,15 @@ export class ThreeByThreeCubeView {
           const group = new THREE.Group();
           group.position.set(x * SPACING, y * SPACING, z * SPACING);
           group.userData.defaultPos = group.position.clone();
-          group.add(new THREE.Mesh(this.bodyGeo, this.bodyMat));
+
+          const isCorner = x !== 0 && y !== 0 && z !== 0;
+          const bodyMat = isCorner
+            ? new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.7 })
+            : this.sharedBodyMat;
+          group.add(new THREE.Mesh(this.bodyGeo, bodyMat));
+          if (isCorner) {
+            this.cornerCubies.push({ group, bodyMat });
+          }
 
           if (z === 1) this.addSticker(group, "F", x, y, z);
           if (z === -1) this.addSticker(group, "B", x, y, z);
@@ -117,28 +94,8 @@ export class ThreeByThreeCubeView {
   }
 
   addSticker(group, face, x, y, z) {
-    const sticker = new THREE.Mesh(
-      this.stickerGeo,
-      new THREE.MeshStandardMaterial({ color: FACE_COLORS[face], roughness: 0.55 })
-    );
-
-    if (face === "F") sticker.position.set(0, 0, 0.49);
-    else if (face === "B") {
-      sticker.position.set(0, 0, -0.49);
-      sticker.rotation.y = Math.PI;
-    } else if (face === "U") {
-      sticker.position.set(0, 0.49, 0);
-      sticker.rotation.x = -Math.PI / 2;
-    } else if (face === "D") {
-      sticker.position.set(0, -0.49, 0);
-      sticker.rotation.x = Math.PI / 2;
-    } else if (face === "R") {
-      sticker.position.set(0.49, 0, 0);
-      sticker.rotation.y = Math.PI / 2;
-    } else if (face === "L") {
-      sticker.position.set(-0.49, 0, 0);
-      sticker.rotation.y = -Math.PI / 2;
-    }
+    const sticker = new THREE.Mesh(this.stickerGeo, this.stickerMaterials[face]);
+    this.orientSticker(sticker, face, 0.49);
 
     const key = `${x},${y},${z}_${face}`;
     sticker.userData.key = key;
@@ -151,19 +108,20 @@ export class ThreeByThreeCubeView {
   setStickerFace(key, face) {
     const sticker = this.stickerByKey.get(key);
     if (!sticker) return;
-    sticker.material.color.set(face ? FACE_COLORS[face] : "#2f2f2f");
+    sticker.material = this.stickerMaterials[face ?? null];
     this.render();
   }
 
   setStickerState(stickerState) {
     for (const [key, sticker] of this.stickerByKey.entries()) {
       const face = stickerState.get(key);
-      sticker.material.color.set(face ? FACE_COLORS[face] : "#2f2f2f");
+      sticker.material = this.stickerMaterials[face ?? null];
     }
     this.render();
   }
 
   resetToSolved() {
+    this.clearHighlights();
     for (const cubie of this.cubies) {
       cubie.position.copy(cubie.userData.defaultPos);
       cubie.rotation.set(0, 0, 0);
@@ -171,7 +129,7 @@ export class ThreeByThreeCubeView {
     }
     for (const sticker of this.stickerMeshes) {
       const face = sticker.userData.face;
-      sticker.material.color.set(FACE_COLORS[face]);
+      sticker.material = this.stickerMaterials[face];
     }
     this.render();
   }
@@ -199,80 +157,28 @@ export class ThreeByThreeCubeView {
     return this.cubies.filter((cubie) => Math.abs(cubie.position[axis] - target) < 0.1);
   }
 
-  applyMoveImmediate(move) {
-    const spec = this.moveSpec(move);
-    const layer = this.layerCubies(spec.axis, spec.layer);
-    const pivot = new THREE.Group();
-    this.root.add(pivot);
-    layer.forEach((cubie) => pivot.attach(cubie));
-    pivot.rotation[spec.axis] = spec.angle;
-    layer.forEach((cubie) => this.root.attach(cubie));
-    this.root.remove(pivot);
-    this.snapCubies(layer);
-    this.render();
-  }
-
-  async animateMove(move, durationMs) {
-    const spec = this.moveSpec(move);
-    const layer = this.layerCubies(spec.axis, spec.layer);
-    const pivot = new THREE.Group();
-    this.root.add(pivot);
-    layer.forEach((cubie) => pivot.attach(cubie));
-
-    await new Promise((resolve) => {
-      const start = performance.now();
-      const tick = (now) => {
-        const p = Math.min(1, (now - start) / durationMs);
-        const eased = 1 - Math.pow(1 - p, 3);
-        pivot.rotation[spec.axis] = spec.angle * eased;
-        this.render();
-
-        if (p < 1) {
-          requestAnimationFrame(tick);
-          return;
-        }
-
-        layer.forEach((cubie) => this.root.attach(cubie));
-        this.root.remove(pivot);
-        this.snapCubies(layer);
-        this.render();
-        resolve();
-      };
-      requestAnimationFrame(tick);
-    });
-  }
-
-  snapCubies(layer) {
+  snapCubies = (layer) => {
     for (const cubie of layer) {
       cubie.position.x = this.snap(cubie.position.x);
       cubie.position.y = this.snap(cubie.position.y);
       cubie.position.z = this.snap(cubie.position.z);
       cubie.quaternion.normalize();
     }
+  };
+
+  applyMoveImmediate(move) {
+    const spec = this.moveSpec(move);
+    const layer = this.layerCubies(spec.axis, spec.layer);
+    this.applyPivotImmediate(this.root, layer, spec.axis, spec.angle, this.snapCubies);
+  }
+
+  async animateMove(move, durationMs) {
+    const spec = this.moveSpec(move);
+    const layer = this.layerCubies(spec.axis, spec.layer);
+    await this.animatePivot(this.root, layer, spec.axis, spec.angle, durationMs, this.snapCubies);
   }
 
   snap(v) {
     return Math.round(v / SPACING) * SPACING;
   }
-
-  render() {
-    this.renderer.render(this.scene, this.camera);
-    this._updateFps();
-  }
-
-  _updateFps() {
-    if (!this.fpsCounterEl) return;
-    const now = performance.now();
-    this._fpsFrameTimes.push(now);
-    // Keep only the last 30 frames
-    if (this._fpsFrameTimes.length > 30) this._fpsFrameTimes.shift();
-    // Update display at most 4 times per second
-    if (now - this._fpsLastUpdate < 250) return;
-    this._fpsLastUpdate = now;
-    if (this._fpsFrameTimes.length < 2) return;
-    const span = now - this._fpsFrameTimes[0];
-    const fps = Math.round(((this._fpsFrameTimes.length - 1) / span) * 1000);
-    this.fpsCounterEl.textContent = `${fps} FPS`;
-  }
 }
-

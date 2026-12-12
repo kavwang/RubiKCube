@@ -5,24 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title data-i18n="home.card3x3.title">3x3 魔術方塊解題器</title>
   <link rel="icon" href="data:," />
+  <script>
+    (function () {
+      var saved = localStorage.getItem('rubik-theme');
+      var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.classList.add(dark ? 'dark' : 'light');
+    })();
+  </script>
   <link rel="stylesheet" href="./src/styles/main.css" />
 </head>
-<body class="flex flex-col h-screen overflow-hidden bg-surface-bg text-text-primary transition-colors duration-300">
+<body class="flex flex-col h-dvh overflow-hidden bg-surface-bg text-text-primary transition-colors duration-300">
   <!-- Dynamic Header Container -->
-  <div id="header-container"></div>
+  <div id="header-container" class="shrink-0"></div>
 
   <!-- Main App Layout -->
-  <main class="flex-1 flex flex-col md:flex-row relative overflow-hidden">
+  <main class="flex-1 min-h-0 flex flex-col md:flex-row relative overflow-hidden">
     <!-- Panel Container -->
-    <div id="panel-container"></div>
+    <div id="panel-container" class="order-2 md:order-1 shrink-0"></div>
 
     <!-- Viewer Container (Three.js Scene) -->
-    <section class="flex-none md:flex-1 relative h-[48vh] md:h-full overflow-hidden">
+    <section class="order-1 md:order-2 flex-1 min-h-0 relative overflow-hidden">
       <!-- 3D Canvas Mounting Point -->
       <div class="w-full h-full" id="viewer"></div>
 
       <!-- FPS Counter Overlay -->
-      <div id="fpsCounter" class="absolute top-4 right-4 px-2.5 py-1 text-[10px] font-mono font-bold rounded-lg border border-border-primary bg-surface-panel/40 backdrop-blur-md text-text-secondary select-none">
+      <div id="fpsCounter" class="absolute bottom-3 right-3 z-20 pointer-events-none px-2.5 py-1 text-[10px] font-mono font-bold rounded-lg border border-border-primary bg-surface-panel/40 backdrop-blur-md text-text-secondary select-none">
         -- FPS
       </div>
     </section>

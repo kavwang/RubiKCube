@@ -100,7 +100,6 @@ export class StepsList {
 
     this.counter.textContent = `${this.currentStep} / ${this.moves.length}`;
 
-    let phaseIndex = 0;
     this.moves.forEach((move, idx) => {
       // Check if this index starts a new phase
       const currentPhase = this.phases.find(p => p.startIdx === idx);
@@ -115,14 +114,18 @@ export class StepsList {
         this.listEl.appendChild(header);
       }
 
-      // Step element
+      // Step element with inner accessible button while keeping highlight class on <li>
       const desc = describeMove(move, i18n);
-      const li = createElement('li', {
-        className: 'flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-all duration-200 hover:bg-black/10 dark:hover:bg-white/10 text-text-secondary border border-transparent',
+      const btn = createElement('button', {
+        type: 'button',
+        className: 'w-full text-left flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium cursor-pointer bg-transparent border-0 text-inherit',
         onclick: () => this.options.onStepClick && this.options.onStepClick(idx + 1)
       }, [
         createElement('span', { className: 'flex-1 truncate' }, [`${idx + 1}. ${desc}`])
       ]);
+      const li = createElement('li', {
+        className: 'rounded-xl transition-all duration-200 hover:bg-black/10 dark:hover:bg-white/10 text-text-secondary border border-transparent'
+      }, [btn]);
 
       this.stepElements.push(li);
       this.listEl.appendChild(li);
@@ -135,10 +138,12 @@ export class StepsList {
     this.counter.textContent = `${this.currentStep} / ${this.moves.length}`;
 
     this.stepElements.forEach((el, idx) => {
+      const btn = el.querySelector('button');
       if (idx === this.currentStep - 1) {
         el.classList.add('bg-accent-blue/15', 'text-accent-blue', 'border-accent-blue/20', 'font-semibold');
         el.classList.remove('text-text-secondary');
-        
+        if (btn) btn.setAttribute('aria-current', 'step');
+
         // Scroll active step into view smoothly only if container is visible (not collapsed)
         if (this.listContainer && this.listContainer.clientHeight > 0) {
           el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -146,6 +151,7 @@ export class StepsList {
       } else {
         el.classList.remove('bg-accent-blue/15', 'text-accent-blue', 'border-accent-blue/20', 'font-semibold');
         el.classList.add('text-text-secondary');
+        if (btn) btn.removeAttribute('aria-current');
       }
     });
   }

@@ -4,7 +4,7 @@ import { ThreeByThreeCubeView } from "../infrastructure/three-by-three-cube-view
 import { ThreeByThreePageView } from "./ThreeByThreePageView.js";
 
 import i18n from "../../i18n/i18n.js";
-import { byId } from "../../shared/utils/dom-helpers.js";
+import { byId, bindPlaybackShortcuts } from "../../shared/utils/dom-helpers.js";
 import { translateDomainError3x3 } from "../../shared/utils/error-helpers.js";
 
 function wait(ms) {
@@ -28,6 +28,7 @@ export class ThreeByThreePageController {
     this.initialStickerState = null;
     this.solverMethod = "lbl";
     this.cubeSource = "manual";
+    this.formulaDirty = false;
 
     // Solver Worker
     this.solverWorker = new Worker(new URL("./three-by-three-solver.worker.js", import.meta.url), { type: "module" });
@@ -39,8 +40,8 @@ export class ThreeByThreePageController {
 
     // Setup UI components via View
     this.pageView = new ThreeByThreePageView(this.doc, {
-      onPanelCollapse: (collapsed) => this.handlePanelCollapse(collapsed),
       onModeChange: (mode) => { if (!this.animationBusy) this.setMode(mode); },
+      onScrambleInput: () => { this.formulaDirty = true; },
       onApplyScramble: (value) => this.applyScrambleFromInput(value),
       onColorSelect: (colorKey) => { this.selectedFace = colorKey; },
       onRandomScramble: () => this.handleRandomScramble(),
@@ -53,6 +54,13 @@ export class ThreeByThreePageController {
       onPlayNext: () => this.playOneStep(),
       onAutoPlayToggle: () => this.toggleAutoPlay(),
       onJumpToStep: (stepIdx) => this.jumpToStep(stepIdx)
+    });
+
+    bindPlaybackShortcuts(this.doc, {
+      onPrev: () => this.playPrevStep(),
+      onNext: () => this.playOneStep(),
+      onAutoToggle: () => this.toggleAutoPlay(),
+      isSolveMode: () => this.currentMode === "solve" && this.solutionMoves.length > 0
     });
 
     // Setup 3D Cube View
@@ -78,30 +86,20 @@ export class ThreeByThreePageController {
   onStickerClick(key) {
     if (this.animationBusy || this.currentMode !== "edit") return;
     this.cubeSource = "manual";
+    this.formulaDirty = false;
     this.stickerState.set(key, this.selectedFace);
     this.view.setStickerFace(key, this.selectedFace);
+    this.view.clearHighlights();
     this.clearSolutionView();
   }
 
   setMode(mode) {
     this.currentMode = mode;
-    this.clearSolutionView();
+    this.stopAuto();
     const hasSolution = this.solutionMoves && this.solutionMoves.length > 0;
     this.pageView.setMode(mode, hasSolution);
-    if (mode === "solve") {
+    if (mode === "solve" && !hasSolution) {
       this.pageView.statusBar.setStatus("status.solveReady");
-    }
-  }
-
-  handlePanelCollapse(collapsed) {
-    const viewerSection = byId("viewer", this.doc)?.parentElement;
-    if (!viewerSection) return;
-    if (collapsed) {
-      viewerSection.classList.remove('h-[48vh]');
-      viewerSection.classList.add('h-[calc(100dvh-76px-64px)]');
-    } else {
-      viewerSection.classList.remove('h-[calc(100dvh-76px-64px)]');
-      viewerSection.classList.add('h-[48vh]');
     }
   }
 
@@ -121,6 +119,7 @@ export class ThreeByThreePageController {
   }
 
   handleRandomScramble() {
+    if (this.animationBusy) return;
     this.pageView.setScrambleInputValue(this.engine.makeRandomScramble(20));
     this.applyScrambleFromInput(this.pageView.getScrambleInputValue());
   }
@@ -128,6 +127,7 @@ export class ThreeByThreePageController {
   handleFillSolved() {
     if (this.animationBusy) return;
     this.cubeSource = "manual";
+    this.formulaDirty = false;
     this.resetToSolvedState();
     this.clearSolutionView();
     this.pageView.statusBar.setStatus("status.manualSolveInfo", {}, "success");
@@ -136,10 +136,12 @@ export class ThreeByThreePageController {
   handleClearColors() {
     if (this.animationBusy) return;
     this.cubeSource = "manual";
+    this.formulaDirty = false;
     for (const key of this.stickerState.keys()) {
       this.stickerState.set(key, null);
     }
     this.view.setStickerState(this.stickerState);
+    this.view.clearHighlights();
     this.clearSolutionView();
     this.pageView.statusBar.setStatus("status.clearedInfo", {}, "warning");
   }
@@ -154,11 +156,12 @@ export class ThreeByThreePageController {
     const parsed = this.engine.parseMoves(value);
     if (!parsed.ok) {
       this.pageView.statusBar.setRawText(translateDomainError3x3(parsed.message), "error");
-      return;
+      return false;
     }
 
     this.scrambleMoves = parsed.moves;
     this.cubeSource = "formula";
+    this.formulaDirty = false;
     this.resetToSolvedState();
     for (const move of this.scrambleMoves) this.view.applyMoveImmediate(move);
     this.clearSolutionView();
@@ -166,11 +169,18 @@ export class ThreeByThreePageController {
       i18n.t("status.scrambleApplied", { n: this.scrambleMoves.length }),
       "success"
     );
+    return true;
   }
 
   solveCurrentScramble() {
     if (this.animationBusy) return;
 
+    if (this.formulaDirty && this.pageView.getScrambleInputValue().trim()) {
+      const ok = this.applyScrambleFromInput(this.pageView.getScrambleInputValue());
+      if (!ok) return;
+    }
+
+    this.view.clearHighlights();
     let scrambleState;
     if (this.cubeSource === "manual") {
       const decoded = this.engine.decodeCubeFromStickers(this.stickerState);
@@ -210,7 +220,10 @@ export class ThreeByThreePageController {
 
     const plan = e.data;
     if (!plan.ok) {
-      this.pageView.statusBar.setRawText(translateDomainError3x3(plan.message), "error");
+      this.pageView.statusBar.setRawText(translateDomainError3x3(plan.message, plan), "error");
+      if (plan.twistedCorners && plan.twistedCorners.length > 0) {
+        this.view.highlightCorners(plan.twistedCorners);
+      }
       this.clearSolutionView();
       return;
     }

@@ -72,7 +72,8 @@ export class ThreeByThreePageView {
       id: "scrambleInput",
       className: "input-apple w-full h-16 resize-none font-mono text-sm",
       "data-i18n-placeholder": "common.formulaPlaceholder",
-      placeholder: i18n.t("common.formulaPlaceholder")
+      placeholder: i18n.t("common.formulaPlaceholder"),
+      oninput: () => this.callbacks.onScrambleInput?.()
     });
 
     this.applyBtn = createElement("button", {

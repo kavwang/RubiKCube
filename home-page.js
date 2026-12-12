@@ -56,6 +56,12 @@ function makePreview(el, n) {
   const bodyMat = new THREE.MeshStandardMaterial({ color: 0x131313, roughness: 0.7 });
   const boxGeo = new THREE.BoxGeometry(boxSize, boxSize, boxSize);
   const stickerGeo = new THREE.PlaneGeometry(0.78, 0.78);
+  const stickerMats = Object.fromEntries(
+    Object.entries(FACE_COLORS).map(([face, hex]) => [
+      face,
+      new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55 })
+    ])
+  );
 
   for (let x = 0; x < n; x += 1) {
     for (let y = 0; y < n; y += 1) {
@@ -77,8 +83,7 @@ function makePreview(el, n) {
   }
 
   function addSticker(group, face) {
-    const mat = new THREE.MeshStandardMaterial({ color: FACE_COLORS[face], roughness: 0.55 });
-    const s = new THREE.Mesh(stickerGeo, mat);
+    const s = new THREE.Mesh(stickerGeo, stickerMats[face]);
     if (face === "F") s.position.set(0, 0, 0.49);
     else if (face === "B") { s.position.set(0, 0, -0.49); s.rotation.y = Math.PI; }
     else if (face === "U") { s.position.set(0, 0.49, 0); s.rotation.x = -Math.PI / 2; }
@@ -89,24 +94,67 @@ function makePreview(el, n) {
   }
 
   let t = 0;
+  let rafId = null;
+  let isVisible = true;
+
   function render() {
-    requestAnimationFrame(render);
+    rafId = null;
+    if (document.hidden || !isVisible) return;
     t += 0.01;
     root.rotation.y += 0.007;
     root.rotation.x = 0.27 + Math.sin(t * 0.9) * 0.09;
     renderer.render(scene, camera);
+    rafId = requestAnimationFrame(render);
   }
-  render();
 
-  window.addEventListener("resize", () => {
+  function startRender() {
+    if (rafId === null && !document.hidden && isVisible) {
+      rafId = requestAnimationFrame(render);
+    }
+  }
+
+  function stopRender() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopRender();
+    else startRender();
+  });
+
+  if (typeof IntersectionObserver !== "undefined") {
+    const io = new IntersectionObserver((entries) => {
+      isVisible = entries[0]?.isIntersecting ?? true;
+      if (isVisible) startRender();
+      else stopRender();
+    });
+    io.observe(el);
+  }
+
+  const resizeObserver = new ResizeObserver(() => {
     const w = el.clientWidth;
     const h = el.clientHeight;
+    if (!w || !h) return;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     camera.lookAt(0, 0, 0);
     renderer.setSize(w, h);
+    renderer.render(scene, camera);
   });
+  resizeObserver.observe(el);
+
+  startRender();
 }
+
+document.querySelectorAll("article[data-href]").forEach((card) => {
+  card.addEventListener("click", (e) => {
+    if (e.target.closest("a")) return;
+    window.location.href = card.dataset.href;
+  });
+});
 
 makePreview(document.getElementById("preview2"), 2);
 makePreview(document.getElementById("preview3"), 3);

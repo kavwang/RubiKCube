@@ -68,8 +68,14 @@
     "invalidScramble": "不支援的步驟記號：{{token}}（僅支援 U R F D L B + 2 或 '）",
     "stickersEmpty": "有貼紙尚未上色，請先填滿所有格子。",
     "invalidColorCounts": "顏色數量不正確：{{face}} 面顏色數量不是 9（目前為 {{count}}）。",
+    "invalidColorCounts2x2": "顏色數量不正確：{{face}} 面顏色數量不是 4（目前為 {{count}}）。",
     "wrongOrientations": "檢測到不合法的角塊朝向：有 {{count}} 個角塊方向錯誤，可能是魔術方塊在拆開重組時裝錯了。可疑角塊已在畫面上以橘色閃爍標記。",
-    "wrongOrientations2x2": "檢測到非法角塊朝向，可能是實體方塊曾被扭轉過。可疑角塊已以橘色閃爍標示。"
+    "wrongOrientations2x2": "檢測到非法角塊朝向，可能是實體方塊曾被扭轉過。可疑角塊已以橘色閃爍標示。",
+    "wrongEdgeFlips": "檢測到不合法的稜塊翻轉（單稜翻面），可能是實體方塊曾被拆開重裝。",
+    "parityMismatch": "檢測到置換奇偶性不一致（單獨兩塊對調不可解），可能是實體方塊曾被拆開重裝。",
+    "duplicatePieces": "偵測到重複或遺失的方塊組合，請檢查貼紙顏色配置是否正確。",
+    "invalidCornerPiece": "角塊顏色組合不合法，請確認貼紙輸入是否正確。",
+    "invalidEdgePiece": "稜塊顏色組合不合法，請確認貼紙輸入是否正確。"
   },
   "colors": {
     "white": "白",

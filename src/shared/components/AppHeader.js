@@ -28,20 +28,24 @@ export class AppHeader {
     if (this.options.showBackBtn) {
       const backBtn = createElement('a', {
         href: './index.html',
-        className: 'btn-apple text-sm flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-primary',
-        'data-i18n': 'common.backHome'
+        className: 'btn-apple text-sm flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-primary'
       }, [
-        // Left arrow SVG
         createElement('span', { className: 'flex items-center' }, [
           this.createBackIcon()
         ]),
-        i18n.t('common.backHome')
+        createElement('span', { 'data-i18n': 'common.backHome' }, [
+          i18n.t('common.backHome')
+        ])
       ]);
       leftSide.appendChild(backBtn);
     }
 
+    const titleClass = this.options.showBackBtn
+      ? 'text-lg font-semibold tracking-tight text-text-primary hidden sm:block'
+      : 'text-base sm:text-lg font-semibold tracking-tight text-text-primary truncate';
+
     const title = createElement('h1', {
-      className: 'text-lg font-semibold tracking-tight text-text-primary hidden sm:block',
+      className: titleClass,
       'data-i18n': this.options.titleKey
     }, [
       i18n.t(this.options.titleKey)

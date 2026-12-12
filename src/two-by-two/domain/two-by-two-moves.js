@@ -80,11 +80,3 @@ export function moveToText(moveId) {
   const suffix = MOVE_SUFFIX[moveId % 3];
   return `${face}${suffix}`;
 }
-
-export function describeMove(moveId) {
-  const face = MOVE_FACE[Math.floor(moveId / 3)];
-  const t = moveId % 3;
-  const faceName = { U: "上層", R: "右層", F: "前層", D: "下層", L: "左層", B: "後層" }[face];
-  const turnText = t === 0 ? "順時針 90°" : t === 1 ? "180°" : "逆時針 90°";
-  return `${moveToText(moveId)}：轉 ${faceName} ${turnText}`;
-}

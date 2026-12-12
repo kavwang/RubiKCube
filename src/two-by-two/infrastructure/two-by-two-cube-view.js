@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { FACE_STYLE, LAYER_COORD, MOVE_FACE } from "../config/two-by-two-constants.js";
+import { BaseCubeView } from "../../shared/infrastructure/base-cube-view.js";
 
 const CUBE_COORDS = {
   URF: [1, 1, 1],
@@ -13,56 +13,28 @@ const CUBE_COORDS = {
   DRB: [1, -1, -1]
 };
 
-export class CubeView {
+export class CubeView extends BaseCubeView {
   constructor({ viewerEl, corners, posFaces, onStickerClick, fpsCounterEl }) {
-    this.viewerEl = viewerEl;
+    super({
+      viewerEl,
+      onStickerClick,
+      fpsCounterEl,
+      cameraPos: [3.8, 3.2, 4.3],
+      minDistance: 2.8,
+      maxDistance: 9
+    });
     this.corners = corners;
     this.posFaces = posFaces;
-    this.onStickerClick = onStickerClick;
-    this.fpsCounterEl = fpsCounterEl;
-
-    // FPS tracking
-    this._fpsFrameTimes = [];
-    this._fpsLastUpdate = 0;
-
-    this.scene = new THREE.Scene();
-
-    this.camera = new THREE.PerspectiveCamera(45, viewerEl.clientWidth / viewerEl.clientHeight, 0.1, 100);
-    this.camera.position.set(3.8, 3.2, 4.3);
-
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    this.renderer.setSize(viewerEl.clientWidth, viewerEl.clientHeight);
-    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
-    this.viewerEl.appendChild(this.renderer.domElement);
-
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.enableDamping = false;
-    this.controls.minDistance = 2.8;
-    this.controls.maxDistance = 9;
-    this.controls.addEventListener("change", () => this.render());
-
-    this.raycaster = new THREE.Raycaster();
-    this.mouse = new THREE.Vector2();
-    this.autoRotateEnabled = false;
-    this.isUserInteracting = false;
 
     this.cubeRoot = new THREE.Group();
     this.scene.add(this.cubeRoot);
     this.cubies = [];
-    this.stickerMeshes = [];
     this.stickerMeshByKey = new Map();
-
-    // Highlight state
-    this._highlightedCorners = null;
-    this._highlightAnimId = null;
-    this._highlightStartTime = 0;
 
     this.cubieBox = new THREE.BoxGeometry(0.98, 0.98, 0.98);
     this.stickerGeo = new THREE.PlaneGeometry(0.8, 0.8);
     this.stickerMaterials = this.createStickerMaterials();
 
-    this.setupLights();
-    this.bindEvents();
     this.render();
   }
 
@@ -78,54 +50,8 @@ export class CubeView {
     };
   }
 
-  setupLights() {
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.4));
-
-    const lightB = new THREE.DirectionalLight(0xffffff, 1.0);
-    lightB.position.set(5, 8, 5);
-    this.scene.add(lightB);
-
-    const tealLight = new THREE.DirectionalLight(0x0ea5e9, 1.5);
-    tealLight.position.set(-6, 3, -6);
-    this.scene.add(tealLight);
-
-    const goldLight = new THREE.DirectionalLight(0xf59e0b, 1.0);
-    goldLight.position.set(6, -2, 6);
-    this.scene.add(goldLight);
-
-    this.movingLight = new THREE.PointLight(0xffffff, 25, 50);
-    this.movingLight.position.set(4, 4, 4);
-    this.scene.add(this.movingLight);
-  }
-
-  bindEvents() {
-    this.renderer.domElement.addEventListener("pointerdown", (event) => {
-      const rect = this.renderer.domElement.getBoundingClientRect();
-      this.mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-      this.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-      this.raycaster.setFromCamera(this.mouse, this.camera);
-      const hits = this.raycaster.intersectObjects(this.stickerMeshes, false);
-      if (!hits.length) return;
-      const sticker = hits[0].object;
-      this.onStickerClick?.(sticker.userData.key);
-    });
-
-    this.controls.addEventListener("start", () => {
-      this.isUserInteracting = true;
-    });
-    this.controls.addEventListener("end", () => {
-      this.isUserInteracting = false;
-    });
-
-    const resizeObserver = new ResizeObserver(() => {
-      if (this.viewerEl.clientWidth && this.viewerEl.clientHeight) {
-        this.camera.aspect = this.viewerEl.clientWidth / this.viewerEl.clientHeight;
-        this.camera.updateProjectionMatrix();
-        this.renderer.setSize(this.viewerEl.clientWidth, this.viewerEl.clientHeight);
-        this.render();
-      }
-    });
-    resizeObserver.observe(this.viewerEl);
+  getHighlightableCorners() {
+    return this.cubies.map((c) => ({ cornerName: c.corner, bodyMat: c.bodyMat }));
   }
 
   buildCubeFromState(stickerState) {
@@ -169,7 +95,7 @@ export class CubeView {
         const key = `${corner}_${face}`;
         const faceLetter = stickerState.get(key) ?? null;
         const sticker = new THREE.Mesh(this.stickerGeo, this.stickerMaterials[faceLetter]);
-        this.orientSticker(sticker, face);
+        this.orientSticker(sticker, face, 0.495);
         sticker.userData.key = key;
         group.add(sticker);
         this.stickerMeshes.push(sticker);
@@ -180,53 +106,6 @@ export class CubeView {
       this.cubeRoot.add(group);
     }
     this.render();
-  }
-
-  // Highlight the specified corners with a pulsing orange glow
-  highlightCorners(cornerNames) {
-    this._stopHighlightAnimation();
-    this._highlightedCorners = new Set(cornerNames);
-    this._highlightStartTime = performance.now();
-    this._startHighlightAnimation();
-  }
-
-  clearHighlights() {
-    this._stopHighlightAnimation();
-    this._highlightedCorners = null;
-    for (const cubie of this.cubies) {
-      if (!cubie.bodyMat) continue;
-      cubie.bodyMat.color.set(0x111111);
-      cubie.bodyMat.emissive.set(0x000000);
-      cubie.bodyMat.emissiveIntensity = 0;
-    }
-    this.render();
-  }
-
-  _startHighlightAnimation() {
-    const animate = () => {
-      if (!this._highlightedCorners) return;
-      const elapsed = (performance.now() - this._highlightStartTime) / 1000;
-      // Pulse between dim and bright orange ~1.5 times per second
-      const pulse = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(elapsed * Math.PI * 3));
-      for (const cubie of this.cubies) {
-        if (!cubie.bodyMat) continue;
-        if (this._highlightedCorners.has(cubie.corner)) {
-          cubie.bodyMat.color.set(0xff6600);
-          cubie.bodyMat.emissive.set(0xff3300);
-          cubie.bodyMat.emissiveIntensity = pulse;
-        }
-      }
-      this.render();
-      this._highlightAnimId = requestAnimationFrame(animate);
-    };
-    this._highlightAnimId = requestAnimationFrame(animate);
-  }
-
-  _stopHighlightAnimation() {
-    if (this._highlightAnimId !== null) {
-      cancelAnimationFrame(this._highlightAnimId);
-      this._highlightAnimId = null;
-    }
   }
 
   setStickerState(state) {
@@ -259,31 +138,7 @@ export class CubeView {
     this.render();
   }
 
-  setAutoRotateEnabled(enabled) {
-    this.autoRotateEnabled = enabled;
-  }
-
-  orientSticker(mesh, face) {
-    if (face === "F") mesh.position.set(0, 0, 0.495);
-    else if (face === "B") {
-      mesh.position.set(0, 0, -0.495);
-      mesh.rotation.y = Math.PI;
-    } else if (face === "U") {
-      mesh.position.set(0, 0.495, 0);
-      mesh.rotation.x = -Math.PI / 2;
-    } else if (face === "D") {
-      mesh.position.set(0, -0.495, 0);
-      mesh.rotation.x = Math.PI / 2;
-    } else if (face === "R") {
-      mesh.position.set(0.495, 0, 0);
-      mesh.rotation.y = Math.PI / 2;
-    } else if (face === "L") {
-      mesh.position.set(-0.495, 0, 0);
-      mesh.rotation.y = -Math.PI / 2;
-    }
-  }
-
-  applyMoveImmediate(moveId) {
+  _getMoveSpec(moveId) {
     const face = MOVE_FACE[Math.floor(moveId / 3)];
     const turns = moveId % 3 === 0 ? 1 : moveId % 3 === 1 ? 2 : -1;
     const spec = {
@@ -295,98 +150,33 @@ export class CubeView {
       B: { axis: "z", layer: -LAYER_COORD, angle: Math.PI / 2 }
     }[face];
 
-    const targetAngle = spec.angle * turns;
     const layer = this.cubies
       .map((c) => c.mesh)
       .filter((m) => Math.abs(m.position[spec.axis] - spec.layer) < 0.1);
 
-    const pivot = new THREE.Group();
-    this.cubeRoot.add(pivot);
-    layer.forEach((m) => pivot.attach(m));
-    pivot.rotation[spec.axis] = targetAngle;
-    
-    layer.forEach((m) => this.cubeRoot.attach(m));
-    this.cubeRoot.remove(pivot);
+    return { axis: spec.axis, targetAngle: spec.angle * turns, layer };
+  }
+
+  _snapLayer = (layer) => {
     for (const m of layer) {
       m.position.x = this.snapLayerCoord(m.position.x);
       m.position.y = this.snapLayerCoord(m.position.y);
       m.position.z = this.snapLayerCoord(m.position.z);
       m.quaternion.normalize();
     }
-    this.render();
+  };
+
+  applyMoveImmediate(moveId) {
+    const { axis, targetAngle, layer } = this._getMoveSpec(moveId);
+    this.applyPivotImmediate(this.cubeRoot, layer, axis, targetAngle, this._snapLayer);
   }
 
   async animateMove(moveId, durationMs) {
-    const face = MOVE_FACE[Math.floor(moveId / 3)];
-    const turns = moveId % 3 === 0 ? 1 : moveId % 3 === 1 ? 2 : -1;
-
-    const spec = {
-      U: { axis: "y", layer: LAYER_COORD, angle: -Math.PI / 2 },
-      D: { axis: "y", layer: -LAYER_COORD, angle: Math.PI / 2 },
-      R: { axis: "x", layer: LAYER_COORD, angle: -Math.PI / 2 },
-      L: { axis: "x", layer: -LAYER_COORD, angle: Math.PI / 2 },
-      F: { axis: "z", layer: LAYER_COORD, angle: -Math.PI / 2 },
-      B: { axis: "z", layer: -LAYER_COORD, angle: Math.PI / 2 }
-    }[face];
-
-    const targetAngle = spec.angle * turns;
-    const layer = this.cubies
-      .map((c) => c.mesh)
-      .filter((m) => Math.abs(m.position[spec.axis] - spec.layer) < 0.1);
-
-    const pivot = new THREE.Group();
-    this.cubeRoot.add(pivot);
-    layer.forEach((m) => pivot.attach(m));
-
-    await new Promise((resolve) => {
-      const start = performance.now();
-      const tick = (now) => {
-        const p = Math.min(1, (now - start) / durationMs);
-        const eased = 1 - Math.pow(1 - p, 3);
-        pivot.rotation[spec.axis] = targetAngle * eased;
-        this.render();
-
-        if (p < 1) {
-          requestAnimationFrame(tick);
-          return;
-        }
-
-        layer.forEach((m) => this.cubeRoot.attach(m));
-        this.cubeRoot.remove(pivot);
-        for (const m of layer) {
-          m.position.x = this.snapLayerCoord(m.position.x);
-          m.position.y = this.snapLayerCoord(m.position.y);
-          m.position.z = this.snapLayerCoord(m.position.z);
-          m.quaternion.normalize();
-        }
-        this.render();
-        resolve();
-      };
-      requestAnimationFrame(tick);
-    });
+    const { axis, targetAngle, layer } = this._getMoveSpec(moveId);
+    await this.animatePivot(this.cubeRoot, layer, axis, targetAngle, durationMs, this._snapLayer);
   }
 
   snapLayerCoord(v) {
     return Math.round(v / LAYER_COORD) * LAYER_COORD;
-  }
-
-  render() {
-    this.renderer.render(this.scene, this.camera);
-    this._updateFps();
-  }
-
-  _updateFps() {
-    if (!this.fpsCounterEl) return;
-    const now = performance.now();
-    this._fpsFrameTimes.push(now);
-    // Keep only the last 30 frames
-    if (this._fpsFrameTimes.length > 30) this._fpsFrameTimes.shift();
-    // Update display at most 4 times per second
-    if (now - this._fpsLastUpdate < 250) return;
-    this._fpsLastUpdate = now;
-    if (this._fpsFrameTimes.length < 2) return;
-    const span = now - this._fpsFrameTimes[0];
-    const fps = Math.round(((this._fpsFrameTimes.length - 1) / span) * 1000);
-    this.fpsCounterEl.textContent = `${fps} FPS`;
   }
 }

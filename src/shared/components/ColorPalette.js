@@ -57,8 +57,7 @@ export class ColorPalette {
       }, [checkmark]);
 
       const label = createElement('span', {
-        className: 'text-xs font-medium text-text-primary',
-        'data-i18n': info.nameKey
+        className: 'text-xs font-medium text-text-primary'
       }, [
         `${i18n.t(info.nameKey)} (${key})`
       ]);

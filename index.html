@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title data-i18n="home.title">魔術方塊解題器</title>
   <link rel="icon" href="data:," />
+  <script>
+    (function () {
+      var saved = localStorage.getItem('rubik-theme');
+      var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.classList.add(dark ? 'dark' : 'light');
+    })();
+  </script>
   <link rel="stylesheet" href="./src/styles/main.css" />
 </head>
 <body class="flex flex-col min-h-screen bg-surface-bg text-text-primary transition-colors duration-300">
@@ -25,7 +32,7 @@
     <!-- Cards Section -->
     <section class="grid grid-cols-1 md:grid-cols-2 gap-8 w-full">
       <!-- 2x2 Card -->
-      <article class="card-apple overflow-hidden flex flex-col group hover:scale-[1.02] active:scale-[0.99] transition-all duration-300 cursor-pointer">
+      <article data-href="./two-by-two.html" class="card-apple overflow-hidden flex flex-col group hover:scale-[1.02] active:scale-[0.99] transition-all duration-300 cursor-pointer">
         <!-- 3D Preview Container -->
         <div class="relative w-full aspect-[16/10] bg-black/5 dark:bg-black/20" id="preview2"></div>
         <div class="p-6 flex flex-col gap-3 flex-1 justify-between">
@@ -47,7 +54,7 @@
       </article>
 
       <!-- 3x3 Card -->
-      <article class="card-apple overflow-hidden flex flex-col group hover:scale-[1.02] active:scale-[0.99] transition-all duration-300 cursor-pointer">
+      <article data-href="./three-by-three.html" class="card-apple overflow-hidden flex flex-col group hover:scale-[1.02] active:scale-[0.99] transition-all duration-300 cursor-pointer">
         <!-- 3D Preview Container -->
         <div class="relative w-full aspect-[16/10] bg-black/5 dark:bg-black/20" id="preview3"></div>
         <div class="p-6 flex flex-col gap-3 flex-1 justify-between">

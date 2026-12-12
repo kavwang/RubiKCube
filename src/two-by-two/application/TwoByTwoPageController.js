@@ -6,7 +6,7 @@ import { CubeView } from "../infrastructure/two-by-two-cube-view.js";
 import { TwoByTwoPageView } from "./TwoByTwoPageView.js";
 
 import i18n from "../../i18n/i18n.js";
-import { byId } from "../../shared/utils/dom-helpers.js";
+import { byId, bindPlaybackShortcuts } from "../../shared/utils/dom-helpers.js";
 import { translateDomainError2x2 } from "../../shared/utils/error-helpers.js";
 
 function wait(ms) {
@@ -42,7 +42,6 @@ export class TwoByTwoPageController {
 
     // Setup UI components via View
     this.pageView = new TwoByTwoPageView(this.doc, {
-      onPanelCollapse: (collapsed) => this.handlePanelCollapse(collapsed),
       onModeChange: (mode) => { if (!this.animationBusy) this.setMode(mode); },
       onColorSelect: (colorKey) => { this.selectedFace = colorKey; },
       onRandomScramble: () => this.handleRandomScramble(),
@@ -55,6 +54,13 @@ export class TwoByTwoPageController {
       onPlayNext: () => this.playOneStep(),
       onAutoPlayToggle: () => this.toggleAutoPlay(),
       onJumpToStep: (stepIdx) => this.jumpToStep(stepIdx)
+    });
+
+    bindPlaybackShortcuts(this.doc, {
+      onPrev: () => this.playPrevStep(),
+      onNext: () => this.playOneStep(),
+      onAutoToggle: () => this.toggleAutoPlay(),
+      isSolveMode: () => this.currentMode === "solve" && this.solutionMoves.length > 0
     });
 
     // Setup 3D Cube View
@@ -99,29 +105,16 @@ export class TwoByTwoPageController {
 
   setMode(mode) {
     this.currentMode = mode;
-    this.clearSolutionView();
-    
+    this.stopAuto();
+
     const hasSolution = this.solutionMoves && this.solutionMoves.length > 0;
     this.pageView.setMode(mode, hasSolution);
 
-    if (mode === "edit") {
-      this.view.setAutoRotateEnabled(false);
-    } else {
+    if (mode === "solve") {
       this.view.resetRootRotation();
-      this.view.setAutoRotateEnabled(false);
-      this.pageView.statusBar.setStatus("status.solveReady");
-    }
-  }
-
-  handlePanelCollapse(collapsed) {
-    const viewerSection = byId("viewer", this.doc)?.parentElement;
-    if (!viewerSection) return;
-    if (collapsed) {
-      viewerSection.classList.remove('h-[48vh]');
-      viewerSection.classList.add('h-[calc(100dvh-76px-64px)]');
-    } else {
-      viewerSection.classList.remove('h-[calc(100dvh-76px-64px)]');
-      viewerSection.classList.add('h-[48vh]');
+      if (!hasSolution) {
+        this.pageView.statusBar.setStatus("status.solveReady");
+      }
     }
   }
 
@@ -175,7 +168,11 @@ export class TwoByTwoPageController {
   }
 
   solveCurrentState() {
-    if (!this.solverReady || this.animationBusy) return;
+    if (this.animationBusy) return;
+    if (!this.solverReady) {
+      this.pageView.statusBar.setStatus("status.solverError", {}, "error");
+      return;
+    }
 
     const decoded = decodeCubeFromStickers(this.stickerState);
     if (!decoded.ok) {

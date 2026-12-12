@@ -146,6 +146,25 @@ test.describe('UI/UX P0 & P1 Enhancements', () => {
 
     // Click next step
     const nextBtn = card.locator('button[title="下一步"], button[title="Next Step"]').first();
+    const prevBtn = card.locator('button[title="上一步"], button[title="Prev Step"]').first();
+    const resetBtn = card.locator('button[title="回到起點"], button[title="Reset Play"]').first();
+
+    // At step 0, prev & reset in FloatingSolverCard must stay disabled
+    await expect(prevBtn).toBeDisabled();
+    await expect(resetBtn).toBeDisabled();
+
+    // FloatingSolverCard and FPS counter must not overlap
+    const cardBox = await card.boundingBox();
+    const fpsBox = await page.locator('#fpsCounter').boundingBox();
+    expect(cardBox && fpsBox).toBeTruthy();
+    const overlaps = !(
+      cardBox.x + cardBox.width <= fpsBox.x ||
+      fpsBox.x + fpsBox.width <= cardBox.x ||
+      cardBox.y + cardBox.height <= fpsBox.y ||
+      fpsBox.y + fpsBox.height <= cardBox.y
+    );
+    expect(overlaps).toBe(false);
+
     await nextBtn.click();
 
     // After stepping forward, progress bar expands and becomes visible with width > 0
@@ -154,5 +173,26 @@ test.describe('UI/UX P0 & P1 Enhancements', () => {
       const box = await progressFill.boundingBox();
       expect(box && box.width).toBeGreaterThan(0);
     }).toPass();
+
+    // Back button icon and ColorPalette suffix must survive language switch
+    const backBtn = page.locator('header a[href="./index.html"]');
+    await expect(backBtn.locator('svg')).toBeVisible();
+
+    const langBtn = page.locator('button[aria-label="Switch Language"]');
+    await langBtn.click();
+    await expect(backBtn.locator('svg')).toBeVisible();
+
+    const isMobile = test.info().project.name.includes('mobile');
+    if (isMobile) {
+      const toggleBtn = page.locator('#togglePanelBtn');
+      const text = await toggleBtn.innerText();
+      if (text.includes('展開') || text.includes('Expand')) {
+        await toggleBtn.click();
+      }
+    }
+
+    const editTab = page.locator('button[data-i18n="common.editMode"]');
+    await editTab.click();
+    await expect(page.locator('.color-palette-grid button').first()).toContainText('(U)');
   });
 });

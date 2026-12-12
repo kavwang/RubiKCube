@@ -8,6 +8,7 @@ import {
 } from "../../src/three-by-three/domain/two-phase/cubie-cube.js";
 import { initSolver, solve } from "../../src/three-by-three/domain/two-phase/solver.js";
 import { solveFastestPlan } from "../../src/three-by-three/domain/three-by-three-fastest-solver.js";
+import { solveLblPlan } from "../../src/three-by-three/domain/three-by-three-lbl-solver.js";
 import { createCubeEngine } from "../../src/three-by-three/domain/three-by-three-cube-engine.js";
 
 // Ensure tables are initialized
@@ -226,4 +227,17 @@ test("solveFastestPlan: returns ok: false for two corners swapped", () => {
   const plan = solveFastestPlan(state, engine);
   assert.equal(plan.ok, false);
   assert.match(plan.message, /不合法|置換奇偶性不一致/);
+});
+
+test("solveLblPlan: rejects single corner twist early and reports twistedCorners", () => {
+  const engine = createCubeEngine();
+  const state = [...engine.SOLVED_FACELETS];
+  state[8] = "F";
+  state[9] = "U";
+  state[20] = "R";
+
+  const plan = solveLblPlan(state, engine);
+  assert.equal(plan.ok, false);
+  assert.match(plan.message, /角塊方向總和不合法/);
+  assert.ok(Array.isArray(plan.twistedCorners) && plan.twistedCorners.includes("URF"));
 });

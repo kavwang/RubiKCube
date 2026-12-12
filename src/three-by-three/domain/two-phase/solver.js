@@ -205,11 +205,15 @@ export function solve(cubieCube) {
 
   let bestSolution = null;
   let bestLength = 23; // Upper bound for solution length
+  const TARGET_LENGTH = 20;
+  const TIME_BUDGET_MS = 200;
+  const startTime = performance.now();
 
   // Try increasing Phase 1 depths (maximum distance to G1 is mathematically 12)
   const maxPhase1Depth = 12;
   for (let maxDepth1 = 0; maxDepth1 <= maxPhase1Depth; maxDepth1++) {
-    if (bestSolution && maxDepth1 >= bestLength) break;
+    if (bestSolution && (maxDepth1 >= bestLength || bestLength <= TARGET_LENGTH)) break;
+    if (bestSolution && performance.now() - startTime > TIME_BUDGET_MS) break;
 
     const stop = phase1Search(twist0, flip0, udSlice0, maxDepth1, -1, [],
       (p1Moves) => {
@@ -218,9 +222,9 @@ export function solve(cubieCube) {
         if (maxP2 < 0) return true; // can't improve, stop
 
         // Apply Phase 1 moves to original cube to get Phase 2 state
-        let p2Cube = cubieCube.clone();
+        const p2Cube = cubieCube.clone();
         for (const m of p1Moves) {
-          p2Cube = p2Cube.multiply(MOVE_CUBES[m]);
+          p2Cube.multiplyInPlace(MOVE_CUBES[m]);
         }
 
         const cp   = getCornerPerm(p2Cube);
@@ -233,12 +237,15 @@ export function solve(cubieCube) {
         if (p2Moves !== null) {
           bestSolution = [...p1Moves, ...p2Moves];
           bestLength = bestSolution.length;
-          // Don't stop — keep searching for shorter total solutions
+          if (bestLength <= TARGET_LENGTH || performance.now() - startTime > TIME_BUDGET_MS) {
+            return true;
+          }
           return false;
         }
-        return false;
+        return bestSolution !== null && performance.now() - startTime > TIME_BUDGET_MS;
       }
     );
+    if (stop && bestSolution) break;
   }
 
   if (!bestSolution) return null;

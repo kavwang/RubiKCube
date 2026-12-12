@@ -32,3 +32,26 @@ export function createElement(tag, attrs = {}, children = [], doc = document) {
   });
   return el;
 }
+
+export function bindPlaybackShortcuts(doc, { onPrev, onNext, onAutoToggle, isSolveMode }) {
+  const handler = (e) => {
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+      return;
+    }
+    if (isSolveMode && !isSolveMode()) return;
+
+    if (e.code === 'Space') {
+      e.preventDefault();
+      onAutoToggle?.();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      onPrev?.();
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      onNext?.();
+    }
+  };
+  doc.addEventListener('keydown', handler);
+  return () => doc.removeEventListener('keydown', handler);
+}

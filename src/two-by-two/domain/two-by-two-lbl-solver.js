@@ -1,6 +1,8 @@
 import {
   applyMoveCOMulti,
-  applyMoveCPMulti
+  applyMoveCPMulti,
+  encodeOri,
+  encodePerm
 } from "./two-by-two-moves.js";
 
 // Helper to parse standard move notation (e.g. "R", "D2", "F'") into move IDs (0..17)
@@ -18,6 +20,45 @@ function parseFormula(formula) {
   return formula.trim().split(/\s+/).map(parseMove);
 }
 
+// Precompute composed cp/co delta for any move sequence
+function composeMoves(moves) {
+  let cp = [0, 1, 2, 3, 4, 5, 6, 7];
+  let co = [0, 0, 0, 0, 0, 0, 0, 0];
+  for (const mv of moves) {
+    const face = Math.floor(mv / 3);
+    const turns = (mv % 3) + 1;
+    cp = applyMoveCPMulti(cp, face, turns);
+    co = applyMoveCOMulti(co, face, turns);
+  }
+  return { cp, co };
+}
+
+function makeTransition(name, moves) {
+  const { cp, co } = composeMoves(moves);
+  return { name, moves, cpDelta: cp, coDelta: co };
+}
+
+function applyTransition(cp, co, trans) {
+  const nextCP = new Array(8);
+  const nextCO = new Array(8);
+  const mcp = trans.cpDelta;
+  const mco = trans.coDelta;
+  for (let i = 0; i < 8; i += 1) {
+    const j = mcp[i];
+    nextCP[i] = cp[j];
+    nextCO[i] = (co[j] + mco[i]) % 3;
+  }
+  return { cp: nextCP, co: nextCO };
+}
+
+const MOVE_TRANSITIONS = Array.from({ length: 18 }, (_, mv) => makeTransition("", [mv]));
+
+const D_TURNS = [
+  makeTransition("D", [9]),
+  makeTransition("D2", [10]),
+  makeTransition("D'", [11])
+];
+
 // 7 D-layer OLL algorithms (mirrored from standard U-layer OLLs)
 const OLL_ALGS = [
   { name: "Sune (小魚 1)", formula: "R' D' R D' R' D2 R" },
@@ -27,130 +68,114 @@ const OLL_ALGS = [
   { name: "Headlights (U 字)", formula: "R' D' R D R F' R' F" },
   { name: "Chameleon (T 字)", formula: "F' R' D' R D F" },
   { name: "Bowtie (L 字)", formula: "F' R F R' D' R' D R" }
-].map(alg => ({ name: alg.name, moves: parseFormula(alg.formula) }));
+].map(alg => makeTransition(alg.name, parseFormula(alg.formula)));
 
 // 2 D-layer PLL algorithms (mirrored from standard U-layer PLLs)
 const PLL_ALGS = [
-  { name: "相鄰角塊交換 (T-perm)", moves: parseFormula("R' D' R D R F' R2 D R D R' D' R F") },
-  { name: "對角角塊交換 (Y-perm)", moves: parseFormula("F' R' D R D R' D' R F R' D' R D R F' R' F") }
-].map(alg => ({ name: alg.name, moves: alg.moves }));
+  { name: "相鄰角塊交換 (T-perm)", formula: "R' D' R D R F' R2 D R D R' D' R F" },
+  { name: "對角角塊交換 (Y-perm)", formula: "F' R' D R D R' D' R F R' D' R D R F' R' F" }
+].map(alg => makeTransition(alg.name, parseFormula(alg.formula)));
 
-// Apply a list of move IDs to a state
-function applyMoveList(cp, co, moves) {
-  let nextCP = cp;
-  let nextCO = co;
-  for (const mv of moves) {
-    const face = Math.floor(mv / 3);
-    const turns = (mv % 3) + 1;
-    nextCP = applyMoveCPMulti(nextCP, face, turns);
-    nextCO = applyMoveCOMulti(nextCO, face, turns);
+function reconstructMoves(node) {
+  const chunks = [];
+  let cur = node;
+  while (cur && cur.moves) {
+    chunks.push(cur.moves);
+    cur = cur.parent;
   }
-  return { cp: nextCP, co: nextCO };
+  chunks.reverse();
+  const out = [];
+  for (const chunk of chunks) {
+    for (let i = 0; i < chunk.length; i += 1) out.push(chunk[i]);
+  }
+  return out;
 }
 
+// Pack U-layer corners (0..3) into a 20-bit integer key
+function phase1Key(cp, co) {
+  return (
+    cp[0] |
+    (cp[1] << 3) |
+    (cp[2] << 6) |
+    (cp[3] << 9) |
+    (co[0] << 12) |
+    (co[1] << 14) |
+    (co[2] << 16) |
+    (co[3] << 18)
+  );
+}
+
+const PHASE1_TARGET_KEY = 0 | (1 << 3) | (2 << 6) | (3 << 9);
+
 // Phase 1: Solve U layer (corners 0, 1, 2, 3)
-// Goal: U layer corners are at their home positions (cp[i] === i) and orientations (co[i] === 0)
 function solvePhase1(cpStart, coStart) {
-  const queue = [{ cp: cpStart, co: coStart, moves: [] }];
-  const visited = new Set();
-  
-  const getKey = (cp, co) => {
-    return `${cp[0]}_${cp[1]}_${cp[2]}_${cp[3]}_${co[0]}_${co[1]}_${co[2]}_${co[3]}`;
-  };
-  
-  const targetKey = "0_1_2_3_0_0_0_0";
-  
-  if (getKey(cpStart, coStart) === targetKey) {
-    return [];
-  }
-  
-  visited.add(getKey(cpStart, coStart));
+  const startKey = phase1Key(cpStart, coStart);
+  if (startKey === PHASE1_TARGET_KEY) return [];
+
+  const queue = [{ cp: cpStart, co: coStart, lastFace: -1, depth: 0, moves: null, parent: null }];
+  const visited = new Set([startKey]);
   let head = 0;
-  
+
   while (head < queue.length) {
-    const { cp, co, moves } = queue[head++];
-    
-    // U-layer in 2x2 is mathematically solvable in <= 6 moves.
-    // We set a loose safety check of 10 moves to prevent infinite loops on invalid custom states.
-    if (moves.length >= 10) continue;
-    
-    const lastFace = moves.length > 0 ? Math.floor(moves[moves.length - 1] / 3) : -1;
-    
+    const node = queue[head++];
+    if (node.depth >= 10) continue;
+
     for (let mv = 0; mv < 18; mv += 1) {
       const face = Math.floor(mv / 3);
-      if (face === lastFace) continue;
-      
-      const turns = (mv % 3) + 1;
-      const nextCP = applyMoveCPMulti(cp, face, turns);
-      const nextCO = applyMoveCOMulti(co, face, turns);
-      
-      const key = getKey(nextCP, nextCO);
-      if (key === targetKey) {
-        return [...moves, mv];
+      if (face === node.lastFace) continue;
+
+      const nextState = applyTransition(node.cp, node.co, MOVE_TRANSITIONS[mv]);
+      const key = phase1Key(nextState.cp, nextState.co);
+      if (key === PHASE1_TARGET_KEY) {
+        return [...reconstructMoves(node), mv];
       }
-      
+
       if (!visited.has(key)) {
         visited.add(key);
         queue.push({
-          cp: nextCP,
-          co: nextCO,
-          moves: [...moves, mv]
+          cp: nextState.cp,
+          co: nextState.co,
+          lastFace: face,
+          depth: node.depth + 1,
+          moves: [mv],
+          parent: node
         });
       }
     }
   }
-  return null; // Should not happen for solvable cube
+  return null;
 }
 
 // Phase 2: Orient D layer (OLL) using D-turns and 7 standard D-layer OLL algorithms
-// Goal: U layer is preserved, D layer orientation is fully solved (co === all 0)
 function solvePhase2(cpStart, coStart) {
-  const queue = [{ cp: cpStart, co: coStart, moves: [], transDepth: 0 }];
-  const visited = new Set();
-  
-  const getKey = (cp, co) => {
-    return `${co.join(",")}|${cp.join(",")}`;
-  };
-  
-  const isTarget = (co) => co.every(v => v === 0);
-  
-  if (isTarget(coStart)) {
-    return [];
-  }
-  
-  visited.add(getKey(cpStart, coStart));
+  if (encodeOri(coStart) === 0) return [];
+
+  const transitions = [...D_TURNS, ...OLL_ALGS];
+  const getKey = (cp, co) => encodePerm(cp) * 2187 + encodeOri(co);
+
+  const queue = [{ cp: cpStart, co: coStart, depth: 0, moves: null, parent: null }];
+  const visited = new Set([getKey(cpStart, coStart)]);
   let head = 0;
-  
-  // Transition actions in Phase 2
-  const transitions = [
-    { name: "D", moves: [9] },
-    { name: "D2", moves: [10] },
-    { name: "D'", moves: [11] },
-    ...OLL_ALGS
-  ];
-  
+
   while (head < queue.length) {
-    const { cp, co, moves, transDepth } = queue[head++];
-    
-    // OLL can always be aligned and solved in <= 2 macro transitions.
-    // We set a strict transition depth limit of 4 to guarantee instant execution.
-    if (transDepth >= 4) continue;
-    
+    const node = queue[head++];
+    if (node.depth >= 4) continue;
+
     for (const trans of transitions) {
-      const nextState = applyMoveList(cp, co, trans.moves);
-      const nextKey = getKey(nextState.cp, nextState.co);
-      
-      if (isTarget(nextState.co)) {
-        return [...moves, ...trans.moves];
+      const nextState = applyTransition(node.cp, node.co, trans);
+      if (encodeOri(nextState.co) === 0) {
+        return [...reconstructMoves(node), ...trans.moves];
       }
-      
+
+      const nextKey = getKey(nextState.cp, nextState.co);
       if (!visited.has(nextKey)) {
         visited.add(nextKey);
         queue.push({
           cp: nextState.cp,
           co: nextState.co,
-          moves: [...moves, ...trans.moves],
-          transDepth: transDepth + 1
+          depth: node.depth + 1,
+          moves: trans.moves,
+          parent: node
         });
       }
     }
@@ -159,51 +184,33 @@ function solvePhase2(cpStart, coStart) {
 }
 
 // Phase 3: Permute D layer (PLL) using D-turns and 2 standard D-layer PLL algorithms
-// Goal: Cube fully solved (cp === [0,1,2,3,4,5,6,7], co === all 0)
 function solvePhase3(cpStart, coStart) {
-  const queue = [{ cp: cpStart, co: coStart, moves: [], transDepth: 0 }];
-  const visited = new Set();
-  
-  const getKey = (cp) => cp.join(",");
-  const isTarget = (cp) => cp.every((v, i) => v === i);
-  
-  if (isTarget(cpStart)) {
-    return [];
-  }
-  
-  visited.add(getKey(cpStart));
+  if (encodePerm(cpStart) === 0) return [];
+
+  const transitions = [...D_TURNS, ...PLL_ALGS];
+  const queue = [{ cp: cpStart, co: coStart, depth: 0, moves: null, parent: null }];
+  const visited = new Set([encodePerm(cpStart)]);
   let head = 0;
-  
-  // Transition actions in Phase 3
-  const transitions = [
-    { name: "D", moves: [9] },
-    { name: "D2", moves: [10] },
-    { name: "D'", moves: [11] },
-    ...PLL_ALGS
-  ];
-  
+
   while (head < queue.length) {
-    const { cp, co, moves, transDepth } = queue[head++];
-    
-    // PLL can always be aligned and solved in <= 3 macro transitions.
-    // We set a strict transition depth limit of 4 to guarantee instant execution.
-    if (transDepth >= 4) continue;
-    
+    const node = queue[head++];
+    if (node.depth >= 4) continue;
+
     for (const trans of transitions) {
-      const nextState = applyMoveList(cp, co, trans.moves);
-      const nextKey = getKey(nextState.cp);
-      
-      if (isTarget(nextState.cp)) {
-        return [...moves, ...trans.moves];
+      const nextState = applyTransition(node.cp, node.co, trans);
+      const nextPerm = encodePerm(nextState.cp);
+      if (nextPerm === 0) {
+        return [...reconstructMoves(node), ...trans.moves];
       }
-      
-      if (!visited.has(nextKey)) {
-        visited.add(nextKey);
+
+      if (!visited.has(nextPerm)) {
+        visited.add(nextPerm);
         queue.push({
           cp: nextState.cp,
           co: nextState.co,
-          moves: [...moves, ...trans.moves],
-          transDepth: transDepth + 1
+          depth: node.depth + 1,
+          moves: trans.moves,
+          parent: node
         });
       }
     }
@@ -218,8 +225,7 @@ export function solveLbl2x2(cp, co) {
     return { ok: false, message: "第一階段（復原第一層）求解失敗，請檢查顏色輸入。" };
   }
 
-  // Apply Phase 1 moves to get start state of Phase 2
-  const stateAfterP1 = applyMoveList(cp, co, phase1Moves);
+  const stateAfterP1 = applyTransition(cp, co, makeTransition("", phase1Moves));
 
   // Run Phase 2: Orient D layer
   const phase2Moves = solvePhase2(stateAfterP1.cp, stateAfterP1.co);
@@ -227,8 +233,7 @@ export function solveLbl2x2(cp, co) {
     return { ok: false, message: "第二階段（頂面方向對齊）求解失敗，請檢查顏色輸入。" };
   }
 
-  // Apply Phase 2 moves to get start state of Phase 3
-  const stateAfterP2 = applyMoveList(stateAfterP1.cp, stateAfterP1.co, phase2Moves);
+  const stateAfterP2 = applyTransition(stateAfterP1.cp, stateAfterP1.co, makeTransition("", phase2Moves));
 
   // Run Phase 3: Permute D layer
   const phase3Moves = solvePhase3(stateAfterP2.cp, stateAfterP2.co);
@@ -237,19 +242,19 @@ export function solveLbl2x2(cp, co) {
   }
 
   const allMoves = [...phase1Moves, ...phase2Moves, ...phase3Moves];
-  
+
   // Group moves by phases for UI tutorial steps
   const phases = [
     { name: "第一階段：復原第一層", startIdx: 0, endIdx: phase1Moves.length },
-    { 
-      name: "第二階段：對齊底面方向 (OLL)", 
-      startIdx: phase1Moves.length, 
-      endIdx: phase1Moves.length + phase2Moves.length 
+    {
+      name: "第二階段：對齊底面方向 (OLL)",
+      startIdx: phase1Moves.length,
+      endIdx: phase1Moves.length + phase2Moves.length
     },
-    { 
-      name: "第三階段：調整底層位置 (PLL)", 
-      startIdx: phase1Moves.length + phase2Moves.length, 
-      endIdx: allMoves.length 
+    {
+      name: "第三階段：調整底層位置 (PLL)",
+      startIdx: phase1Moves.length + phase2Moves.length,
+      endIdx: allMoves.length
     }
   ];
 

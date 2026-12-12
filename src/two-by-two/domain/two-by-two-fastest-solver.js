@@ -1,56 +1,98 @@
 import {
   applyMoveCOMulti,
-  applyMoveCPMulti
+  applyMoveCPMulti,
+  encodeOri,
+  encodePerm
 } from "./two-by-two-moves.js";
 
-function solveOptimal2x2(cpStart, coStart) {
-  const getKey = (cp, co) => {
-    return cp.join("") + co.join("");
+// Precompute composed cp/co deltas for all 18 moves
+const MOVE_TABLES = Array.from({ length: 18 }, (_, mv) => {
+  const face = Math.floor(mv / 3);
+  const turns = (mv % 3) + 1;
+  return {
+    cp: applyMoveCPMulti([0, 1, 2, 3, 4, 5, 6, 7], face, turns),
+    co: applyMoveCOMulti([0, 0, 0, 0, 0, 0, 0, 0], face, turns)
   };
+});
 
-  const startKey = getKey(cpStart, coStart);
-  const targetKey = "0123456700000000";
-
-  if (startKey === targetKey) {
-    return [];
+function applyPrecomputedMove(cp, co, mv) {
+  const m = MOVE_TABLES[mv];
+  const nextCP = new Array(8);
+  const nextCO = new Array(8);
+  for (let i = 0; i < 8; i += 1) {
+    const j = m.cp[i];
+    nextCP[i] = cp[j];
+    nextCO[i] = (co[j] + m.co[i]) % 3;
   }
+  return { cp: nextCP, co: nextCO };
+}
+
+function stateKey(cp, co) {
+  return encodePerm(cp) * 2187 + encodeOri(co);
+}
+
+function reconstructPath(node) {
+  const path = [];
+  let cur = node;
+  while (cur && cur.mv !== -1) {
+    path.push(cur.mv);
+    cur = cur.parent;
+  }
+  path.reverse();
+  return path;
+}
+
+function invertPath(path) {
+  const out = new Array(path.length);
+  for (let i = 0; i < path.length; i += 1) {
+    const m = path[path.length - 1 - i];
+    out[i] = Math.floor(m / 3) * 3 + (2 - (m % 3));
+  }
+  return out;
+}
+
+function solveOptimal2x2(cpStart, coStart) {
+  const startKey = stateKey(cpStart, coStart);
+  if (startKey === 0) return [];
 
   const forwardVisited = new Map();
   const backwardVisited = new Map();
 
-  forwardVisited.set(startKey, []);
-  backwardVisited.set(targetKey, []);
-
-  let forwardQueue = [{ cp: cpStart, co: coStart, key: startKey }];
-  let backwardQueue = [{ cp: [0, 1, 2, 3, 4, 5, 6, 7], co: [0, 0, 0, 0, 0, 0, 0, 0], key: targetKey }];
-
-  const invertPath = (path) => {
-    return path.slice().reverse().map((m) => Math.floor(m / 3) * 3 + (2 - (m % 3)));
+  const startNode = { cp: cpStart, co: coStart, mv: -1, lastFace: -1, parent: null };
+  const targetNode = {
+    cp: [0, 1, 2, 3, 4, 5, 6, 7],
+    co: [0, 0, 0, 0, 0, 0, 0, 0],
+    mv: -1,
+    lastFace: -1,
+    parent: null
   };
+
+  forwardVisited.set(startKey, startNode);
+  backwardVisited.set(0, targetNode);
+
+  let forwardQueue = [startNode];
+  let backwardQueue = [targetNode];
 
   while (forwardQueue.length > 0 && backwardQueue.length > 0) {
     if (forwardQueue.length <= backwardQueue.length) {
       const nextQueue = [];
       for (const node of forwardQueue) {
-        const path = forwardVisited.get(node.key);
-        const lastFace = path.length > 0 ? Math.floor(path[path.length - 1] / 3) : -1;
-
         for (let mv = 0; mv < 18; mv += 1) {
           const face = Math.floor(mv / 3);
-          if (face === lastFace) continue;
+          if (face === node.lastFace) continue;
 
-          const nextCP = applyMoveCPMulti(node.cp, face, (mv % 3) + 1);
-          const nextCO = applyMoveCOMulti(node.co, face, (mv % 3) + 1);
-          const nextKey = getKey(nextCP, nextCO);
+          const { cp: nextCP, co: nextCO } = applyPrecomputedMove(node.cp, node.co, mv);
+          const nextKey = stateKey(nextCP, nextCO);
 
-          if (backwardVisited.has(nextKey)) {
-            const backPath = backwardVisited.get(nextKey);
-            return [...path, mv, ...invertPath(backPath)];
+          const backNode = backwardVisited.get(nextKey);
+          if (backNode) {
+            return [...reconstructPath(node), mv, ...invertPath(reconstructPath(backNode))];
           }
 
           if (!forwardVisited.has(nextKey)) {
-            forwardVisited.set(nextKey, [...path, mv]);
-            nextQueue.push({ cp: nextCP, co: nextCO, key: nextKey });
+            const child = { cp: nextCP, co: nextCO, mv, lastFace: face, parent: node };
+            forwardVisited.set(nextKey, child);
+            nextQueue.push(child);
           }
         }
       }
@@ -58,25 +100,22 @@ function solveOptimal2x2(cpStart, coStart) {
     } else {
       const nextQueue = [];
       for (const node of backwardQueue) {
-        const path = backwardVisited.get(node.key);
-        const lastFace = path.length > 0 ? Math.floor(path[path.length - 1] / 3) : -1;
-
         for (let mv = 0; mv < 18; mv += 1) {
           const face = Math.floor(mv / 3);
-          if (face === lastFace) continue;
+          if (face === node.lastFace) continue;
 
-          const nextCP = applyMoveCPMulti(node.cp, face, (mv % 3) + 1);
-          const nextCO = applyMoveCOMulti(node.co, face, (mv % 3) + 1);
-          const nextKey = getKey(nextCP, nextCO);
+          const { cp: nextCP, co: nextCO } = applyPrecomputedMove(node.cp, node.co, mv);
+          const nextKey = stateKey(nextCP, nextCO);
 
-          if (forwardVisited.has(nextKey)) {
-            const forwardPath = forwardVisited.get(nextKey);
-            return [...forwardPath, ...invertPath([...path, mv])];
+          const forwardNode = forwardVisited.get(nextKey);
+          if (forwardNode) {
+            return [...reconstructPath(forwardNode), ...invertPath([...reconstructPath(node), mv])];
           }
 
           if (!backwardVisited.has(nextKey)) {
-            backwardVisited.set(nextKey, [...path, mv]);
-            nextQueue.push({ cp: nextCP, co: nextCO, key: nextKey });
+            const child = { cp: nextCP, co: nextCO, mv, lastFace: face, parent: node };
+            backwardVisited.set(nextKey, child);
+            nextQueue.push(child);
           }
         }
       }

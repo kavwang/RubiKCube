@@ -68,8 +68,14 @@
     "invalidScramble": "Unsupported move token: {{token}} (Only U, R, F, D, L, B with 2 or ' are supported)",
     "stickersEmpty": "Some stickers are not painted. Please paint all stickers first.",
     "invalidColorCounts": "Incorrect color count: {{face}} face has {{count}} stickers (must be 9).",
+    "invalidColorCounts2x2": "Incorrect color count: {{face}} face has {{count}} stickers (must be 4).",
     "wrongOrientations": "Invalid corner orientations detected: {{count}} corners have incorrect twist. The cube might have been physically twisted or reassembled incorrectly. Suspect corners are flashing orange on screen.",
-    "wrongOrientations2x2": "Invalid corner orientations detected. The physical cube might have been twisted. Suspect corners are flashing orange."
+    "wrongOrientations2x2": "Invalid corner orientations detected. The physical cube might have been twisted. Suspect corners are flashing orange.",
+    "wrongEdgeFlips": "Invalid edge orientation detected (single edge flip). The cube may have been reassembled incorrectly.",
+    "parityMismatch": "Permutation parity mismatch detected (two swapped pieces are unsolvable). The cube may have been reassembled incorrectly.",
+    "duplicatePieces": "Duplicate or missing pieces detected. Please check all sticker colors.",
+    "invalidCornerPiece": "Invalid corner color combination. Please verify sticker colors.",
+    "invalidEdgePiece": "Invalid edge color combination. Please verify sticker colors."
   },
   "colors": {
     "white": "White",
