@@ -206,7 +206,7 @@ npm run test:e2e:ui   # 執行 E2E 測試並開啟 Playwright UI
 
 本專案已整合 GitHub Actions（`.github/workflows/ci-deploy.yml`）：
 
-- **CI**：每次 push 或發 PR 到 `main` 分支時，自動執行 `npm test`（Node.js 22 環境）
+- **CI**：每次 push 或發 PR 到 `main` 分支時，自動執行 `npm test`（Node.js 24 環境）
 - **CD**：push 到 `main` 且測試全數通過後，會透過 Vite 打包 (`npm run build`) 並自動部署到 GitHub Pages
 
 ---
