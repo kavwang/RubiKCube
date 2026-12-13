@@ -49,7 +49,7 @@ export class CubeView extends BaseCubeView {
     this.stickerMeshByKey = new Map();
 
     const cfg = SKIN_CONFIG[this._skin];
-    this.cubieBox = createRoundedCubieGeometry(cfg.cubieSize2, cfg.cubieRadius, 3);
+    this.cubieBox = createRoundedCubieGeometry(cfg.cubieSize2, cfg.cubieRadius, 2);
     this.stickerGeo = createBeveledStickerGeometry(cfg.stickerSize2, cfg.stickerRadius, cfg.stickerDepth);
     this.stickerMaterials = createStickerMaterials(this._skin);
 
@@ -153,7 +153,7 @@ export class CubeView extends BaseCubeView {
     const oldBodyMats = this.cubies.map((c) => c.bodyMat);
     const oldStickerMats = Object.values(this.stickerMaterials);
 
-    this.cubieBox = createRoundedCubieGeometry(cfg.cubieSize2, cfg.cubieRadius, 3);
+    this.cubieBox = createRoundedCubieGeometry(cfg.cubieSize2, cfg.cubieRadius, 2);
     this.stickerGeo = createBeveledStickerGeometry(cfg.stickerSize2, cfg.stickerRadius, cfg.stickerDepth);
     this.stickerMaterials = createStickerMaterials(next);
 

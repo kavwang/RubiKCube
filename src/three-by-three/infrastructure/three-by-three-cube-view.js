@@ -46,7 +46,7 @@ export class ThreeByThreeCubeView extends BaseCubeView {
     this._skin = SKIN_CONFIG[skin] ? skin : "classic";
 
     const cfg = SKIN_CONFIG[this._skin];
-    this.bodyGeo = createRoundedCubieGeometry(cfg.cubieSize3, cfg.cubieRadius, 3);
+    this.bodyGeo = createRoundedCubieGeometry(cfg.cubieSize3, cfg.cubieRadius, 2);
     this.sharedBodyMat = createCoreBodyMaterial(this._skin);
     this.stickerGeo = createBeveledStickerGeometry(cfg.stickerSize3, cfg.stickerRadius, cfg.stickerDepth);
     this.stickerMaterials = createStickerMaterials(this._skin);
@@ -150,7 +150,7 @@ export class ThreeByThreeCubeView extends BaseCubeView {
     const oldCornerMats = this.cornerCubies.map((c) => c.bodyMat);
     const oldStickerMats = Object.values(this.stickerMaterials);
 
-    this.bodyGeo = createRoundedCubieGeometry(cfg.cubieSize3, cfg.cubieRadius, 3);
+    this.bodyGeo = createRoundedCubieGeometry(cfg.cubieSize3, cfg.cubieRadius, 2);
     this.stickerGeo = createBeveledStickerGeometry(cfg.stickerSize3, cfg.stickerRadius, cfg.stickerDepth);
     this.sharedBodyMat = createCoreBodyMaterial(next);
     this.stickerMaterials = createStickerMaterials(next);

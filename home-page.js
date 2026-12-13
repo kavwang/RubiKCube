@@ -34,7 +34,7 @@ function makePreview(el, n) {
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setSize(el.clientWidth, el.clientHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   el.appendChild(renderer.domElement);
 
   configureStudioRenderer(renderer, scene, camera);
@@ -48,7 +48,7 @@ function makePreview(el, n) {
   const half = (n - 1) / 2;
 
   const bodyMat = createCoreBodyMaterial();
-  const boxGeo = createRoundedCubieGeometry(boxSize, 0.08, 3);
+  const boxGeo = createRoundedCubieGeometry(boxSize, 0.08, 2);
   const stickerGeo = createBeveledStickerGeometry(0.74, 0.09, 0.022);
   const stickerMats = createStickerMaterials();
 
@@ -86,12 +86,18 @@ function makePreview(el, n) {
   let t = 0;
   let rafId = null;
   let isVisible = true;
+  let lastFrameTime = 0;
 
-  function render() {
+  function render(now = 0) {
     rafId = null;
     if (document.hidden || !isVisible) return;
-    t += 0.012;
-    root.rotation.y += 0.008;
+    if (now && now - lastFrameTime < 32) {
+      rafId = requestAnimationFrame(render);
+      return;
+    }
+    lastFrameTime = now;
+    t += 0.02;
+    root.rotation.y += 0.014;
     root.rotation.x = 0.27 + Math.sin(t * 0.9) * 0.1;
     root.position.y = Math.sin(t * 1.4) * 0.08;
     renderer.render(scene, camera);

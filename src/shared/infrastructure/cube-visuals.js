@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export const CUBE_STICKER_HEX = {
   U: '#f8fafc', // Crisp pure white
@@ -81,7 +80,7 @@ function getCarbonBumpTexture() {
   return tex;
 }
 
-export function createRoundedCubieGeometry(size = 0.96, radius = 0.08, segments = 3) {
+export function createRoundedCubieGeometry(size = 0.96, radius = 0.08, segments = 2) {
   return new RoundedBoxGeometry(size, size, size, segments, radius);
 }
 
@@ -105,8 +104,8 @@ export function createBeveledStickerGeometry(size = 0.74, cornerRadius = 0.09, d
     bevelEnabled: true,
     bevelThickness: 0.012,
     bevelSize: 0.012,
-    bevelSegments: 2,
-    curveSegments: 6
+    bevelSegments: 1,
+    curveSegments: 3
   });
   geo.computeVertexNormals();
   return geo;
@@ -115,12 +114,10 @@ export function createBeveledStickerGeometry(size = 0.74, cornerRadius = 0.09, d
 export function createCoreBodyMaterial(skin = 'classic') {
   const hex = CORE_PLASTIC_HEX[skin] ?? CORE_PLASTIC_HEX.classic;
   const isCarbon = skin === 'carbon';
-  return new THREE.MeshPhysicalMaterial({
+  return new THREE.MeshStandardMaterial({
     color: hex,
-    roughness: isCarbon ? 0.34 : 0.44,
-    metalness: isCarbon ? 0.24 : 0.08,
-    clearcoat: isCarbon ? 0.55 : 0.25,
-    clearcoatRoughness: isCarbon ? 0.22 : 0.35,
+    roughness: isCarbon ? 0.32 : 0.42,
+    metalness: isCarbon ? 0.24 : 0.1,
     bumpMap: isCarbon ? getCarbonBumpTexture() : null,
     bumpScale: isCarbon ? 0.014 : 0
   });
@@ -132,21 +129,18 @@ export function createStickerMaterials(skin = 'classic') {
   const bumpTex = isCarbon ? getCarbonBumpTexture() : null;
 
   const mats = {
-    null: new THREE.MeshPhysicalMaterial({
+    null: new THREE.MeshStandardMaterial({
       color: 0x2b2d34,
-      roughness: 0.78,
-      metalness: 0.05,
-      clearcoat: 0.05
+      roughness: 0.8,
+      metalness: 0.05
     })
   };
 
   for (const [face, hex] of Object.entries(CUBE_STICKER_HEX)) {
-    mats[face] = new THREE.MeshPhysicalMaterial({
+    mats[face] = new THREE.MeshStandardMaterial({
       color: hex,
-      roughness: isCarbon ? 0.28 : isStickerless ? 0.16 : 0.2,
-      metalness: isCarbon ? 0.16 : 0.02,
-      clearcoat: isStickerless ? 0.95 : 0.85,
-      clearcoatRoughness: isStickerless ? 0.1 : 0.14,
+      roughness: isCarbon ? 0.28 : isStickerless ? 0.18 : 0.22,
+      metalness: isCarbon ? 0.16 : 0.05,
       bumpMap: bumpTex,
       bumpScale: isCarbon ? 0.012 : 0
     });
@@ -156,39 +150,27 @@ export function createStickerMaterials(skin = 'classic') {
 
 export function configureStudioRenderer(renderer, scene, camera = null) {
   renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 1.08;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-  try {
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    const envTarget = pmrem.fromScene(roomEnv, 0.04);
-    scene.environment = envTarget.texture;
-    scene.environmentIntensity = 0.42;
-    roomEnv.dispose();
-    pmrem.dispose();
-  } catch {
-    // Fallback cleanly if environment generation is unsupported
-  }
-
-  // Neutral multi-point studio lighting (preserves true sticker hues from every angle)
-  const hemi = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.9);
+  // Neutral multi-point studio lighting (preserves true sticker hues from every angle without PMREM overhead)
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xd4d4d8, 1.15);
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(0xffffff, 1.3);
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
   keyLight.position.set(5, 8, 6);
   scene.add(keyLight);
 
-  const fillLight = new THREE.DirectionalLight(0xf8fafc, 0.7);
+  const fillLight = new THREE.DirectionalLight(0xf8fafc, 0.78);
   fillLight.position.set(-6, 4, -5);
   scene.add(fillLight);
 
-  const bottomLight = new THREE.DirectionalLight(0xffffff, 0.45);
+  const bottomLight = new THREE.DirectionalLight(0xffffff, 0.55);
   bottomLight.position.set(1, -6, 4);
   scene.add(bottomLight);
 
   if (camera) {
-    const camLight = new THREE.DirectionalLight(0xffffff, 0.35);
+    const camLight = new THREE.DirectionalLight(0xffffff, 0.42);
     camLight.position.set(0.6, 0.9, 1.8);
     camera.add(camLight);
     scene.add(camera);
