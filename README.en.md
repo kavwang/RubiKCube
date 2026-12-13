@@ -7,14 +7,15 @@
 
 A client-side Rubik's Cube teaching and solving tool that runs entirely in the browser. Key features include:
 
-- 2x2 & 3x3 **LBL (Layer-by-Layer) method tutorials** with step-by-step interactive animations.
+- 2x2 & 3x3 **LBL (Layer-by-Layer) method tutorials** with step-by-step interactive animations and an interactive phase progress bar.
 - 2x2 **Optimal Solver** (Bidirectional BFS, God's Number ≤ 11 moves) with step-by-step animations.
 - 3x3 **Kociemba's Two-Phase Solver** (Self-developed pure JS solver, averaging ~21 moves) with step-by-step animations.
-- 3D interactive view (supports drag-to-rotate, auto-locks camera during editing and playing to avoid accidental rotation).
-- Facelet color painting, scramble formula input, and random scrambler.
-- **Apple-styled** Light / Dark mode auto-switching.
-- Multi-language support (i18n).
-- **(NEW)** Comprehensive UI/UX ergonomic redesign & accessibility (a11y) enhancements (HUD floating card dynamic progress, horizontal playback layout, Apple-styled dual-ring palette, semantic status bar, and global focus navigation).
+- **Live Camera Cube Scanner**: Real-time cube contour detection and perspective grid sampling with auto-capture and per-cell manual touch correction.
+- **Apple Pro Studio 3D Rendering & Skins**: `RoundedBoxGeometry` cubies, beveled `ExtrudeGeometry` tiles, neutral studio lighting (`NeutralToneMapping` + `RoomEnvironment`), ambient state glow, and live switching between **Classic**, **Stickerless**, and **Carbon** skins.
+- **3D Move Direction Guides & Celebration FX**: Curved 3D directional arrows and layer rings showing the exact next turn, plus a 3D confetti & halo burst upon solving.
+- **Mobile-First Dual-Platform UX**: Swipeable thumb-zone bottom sheet, collapsed quick-paint bar, 3x3 mobile notation keypad, one-tap Flip Back view, interactive 2D Cube Net preview, and swipe-to-turn layer gestures (`Paint` / `Turn` modes).
+- **Web Audio Magnetic Sound & Haptics**: Pure Web Audio API synthesized speedcube clicks and chimes with subtle mobile vibration feedback and a header mute toggle.
+- **Apple-styled Light / Dark theme** and **bilingual (`zh-TW` / `en`) i18n** support.
 
 The core philosophy of this project is to help users not just "get the answer", but "learn how to restore it step by step". Users can also switch to the fastest solver mode to inspect more efficient solution paths.
 
@@ -64,12 +65,12 @@ The project has been fully upgraded to a modern frontend stack:
 - **Physical Solvability & Group Theory Validation**: Validates cube states before solving using group theory invariants: corner twist conservation ($\sum co \equiv 0 \pmod 3$), edge flip conservation ($\sum eo \equiv 0 \pmod 2$), piece uniqueness, and permutation parity matching ($\operatorname{parity}(cp) = \operatorname{parity}(ep)$). Accurately detects impossible states such as single-corner twists, single-edge flips, or isolated swaps resulting from physical disassembly or manual miscoloring.
 - Interactive playback controls: step forward/backward, jump to start/end, auto-play.
 
-### UI/UX Ergonomics & Accessibility (a11y) Redesign
-- **Ergonomic Floating HUD Solver Card**: Centered adaptive layout with anti-occlusion positioning, dynamic real-time progress bar reflecting solve completion, and expanded touch targets ($\ge 44\text{px}$) for seamless mobile and desktop interactions.
-- **Refactored Playback Controls**: Intuitive horizontal mental model (Reset ↺, Prev ◀, Auto ▶, Next ▶) in a streamlined 4-column layout with uniform button heights and primary action visual guidance.
-- **Enhanced Color Palette Picker**: Apple-styled dual active rings (offset focus ring), non-color-reliant checkmark (`✓`) indicators, white swatch inner shadows, and full WAI-ARIA `radiogroup` / `aria-checked` semantics.
-- **Semantic Status Bar**: Status-driven semantic SVG icons (success, error, warning, info) with pulsing indicator and screen reader friendly `role="status"` / `aria-live="polite"` live announcements.
-- **Global Keyboard Accessibility**: Built-in `:focus-visible` styling for seamless keyboard navigation across interactive elements.
+### UI/UX, 3D Visuals & Mobile Ergonomics
+- **Mobile-First Thumb-Zone Bottom Sheet**: Features drag-to-collapse gestures; when collapsed, Edit mode keeps a synced 6-color quick-paint dock at the bottom while Solve mode keeps the active move banner and 4-button playback dock right in thumb reach. Solving directly from Edit mode automatically transitions into Solve mode.
+- **3x3 Mobile Notation Keypad & 2D Cube Net**: Includes a toggleable move keypad (`U R F D L B`, `'`, `2`, `⌫`) for effortless formula entry on phones, plus a collapsible 2D cross net preview showing missing-sticker counts and two-way click-to-paint synchronization with the 3D cube.
+- **Studio 3D Rendering & Dual Interaction Modes**: Neutral multi-point studio lighting + `NeutralToneMapping` ensures accurate sticker color differentiation from every angle. Includes **Classic / Stickerless / Carbon** skins, one-tap **Flip Back** / **Reset View**, and **Paint** vs. **Turn** (swipe directly on stickers to turn outer layers).
+- **Visual Teaching Guides & Audio Feedback**: Interactive LBL stage progress bar (click any phase badge to jump), 3D curved move-direction arrows, 3D solved celebration particles, and Web Audio magnetic click sounds with haptic vibration and a quick mute toggle.
+- **Accessibility & Keyboard Navigation**: Full WAI-ARIA semantics (`radiogroup`, `tablist`, `role="status"` / `aria-live="polite"`), expanded touch targets ($\ge 44\text{px}$), global `:focus-visible` rings, and keyboard playback shortcuts (`Space`, `←`, `→`).
 
 ---
 
@@ -92,9 +93,13 @@ RubiKCube/
 │  └─ ci-deploy.yml                  # GitHub Actions CI/CD (Test & Deploy)
 │
 ├─ src/
-│  ├─ i18n/                          # Multi-language locales
-│  ├─ shared/                        # Shared UI components and hooks
-│  ├─ styles/                        # TailwindCSS global styles & themes
+│  ├─ i18n/                          # Multi-language locales (zh-TW / en)
+│  ├─ shared/                        # Shared UI components, camera scanner, 3D visuals & utilities
+│  │  ├─ camera/                     #   Camera stream, contour detector & color classifier
+│  │  ├─ components/                 #   Panel, ColorPalette, 2D Net, Phase Bar, Keypad & UI controls
+│  │  ├─ infrastructure/             #   BaseCubeView & PBR skins, lighting & move guides
+│  │  └─ utils/                      #   DOM helpers, error translations, move descriptions & Web Audio FX
+│  ├─ styles/                        # TailwindCSS global styles, studio aura & themes
 │  ├─ two-by-two/                    # 2x2 modules (Clean Architecture)
 │  │  ├─ application/                #   Controller, View, solver Web Worker
 │  │  ├─ domain/                     #   LBL/Optimal solvers, state management
@@ -192,9 +197,8 @@ npm run test:e2e:ui   # Run E2E tests with Playwright UI
 - Validates phase boundaries and move length consistency.
 
 #### E2E Tests (Playwright)
-- Simulates real user interactions within the browser.
-- Ensures UI interactions, routing, scrambling, and playback functions work correctly.
-- **UI/UX P0 & P1 Ergonomics Verification**: Validates color palette radiogroup semantics & checkmarks, status bar SVG icons & a11y attributes, playback controls 4-column layout & touch target expansion, and HUD floating card centered positioning & dynamic progress bar animation.
+- Covers 30 end-to-end test cases across both desktop (`chromium-desktop` 1280×800) and mobile (`chromium-mobile` 390×844) viewports.
+- Verifies homepage navigation & language/theme toggles, 2x2 & 3x3 solving and playback, 3x3 notation keypad, mobile bottom-sheet collapse & synced quick-paint bar, 2D Cube Net, skin selector, flip view, sound toggle, phase progress bar, and fake-camera contour scanning.
 
 ---
 
