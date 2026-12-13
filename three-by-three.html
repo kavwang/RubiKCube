@@ -14,7 +14,7 @@
   </script>
   <link rel="stylesheet" href="./src/styles/main.css" />
 </head>
-<body class="flex flex-col h-dvh overflow-hidden bg-surface-bg text-text-primary transition-colors duration-300">
+<body class="flex flex-col h-dvh overflow-hidden overscroll-none bg-surface-bg text-text-primary transition-colors duration-300">
   <!-- Dynamic Header Container -->
   <div id="header-container" class="shrink-0"></div>
 
@@ -26,11 +26,20 @@
     <!-- Viewer Container (Three.js Scene) -->
     <section class="order-1 md:order-2 flex-1 min-h-0 relative overflow-hidden">
       <!-- 3D Canvas Mounting Point -->
-      <div class="w-full h-full" id="viewer"></div>
+      <div class="w-full h-full touch-none" id="viewer"></div>
 
-      <!-- FPS Counter Overlay -->
-      <div id="fpsCounter" class="absolute bottom-3 right-3 z-20 pointer-events-none px-2.5 py-1 text-[10px] font-mono font-bold rounded-lg border border-border-primary bg-surface-panel/40 backdrop-blur-md text-text-secondary select-none">
-        -- FPS
+      <!-- Top-Right Viewport Toolbar -->
+      <div class="absolute top-3 right-3 z-20 flex items-center gap-2">
+        <button id="resetViewBtn" type="button" class="btn-apple touch-target-expand h-8 px-2.5 text-[11px] font-semibold rounded-lg border border-border-primary bg-surface-panel/70 backdrop-blur-md flex items-center gap-1 shadow-sm" data-i18n-title="common.resetView" title="重設視角">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5 shrink-0" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+          </svg>
+          <span data-i18n="common.resetView">重設視角</span>
+        </button>
+
+        <div id="fpsCounter" class="pointer-events-none px-2 py-1 text-[10px] font-mono font-bold rounded-lg border border-border-primary bg-surface-panel/60 backdrop-blur-md text-text-secondary select-none">
+          -- FPS
+        </div>
       </div>
     </section>
   </main>

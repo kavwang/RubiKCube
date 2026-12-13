@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
-const TAP_MAX_DISTANCE_PX = 6;
+const TAP_MAX_DISTANCE_MOUSE_PX = 8;
+const TAP_MAX_DISTANCE_TOUCH_PX = 14;
 
 export class BaseCubeView {
   constructor({
@@ -15,6 +16,7 @@ export class BaseCubeView {
     this.viewerEl = viewerEl;
     this.onStickerClick = onStickerClick;
     this.fpsCounterEl = fpsCounterEl;
+    this._defaultCameraPos = new THREE.Vector3(...cameraPos);
 
     this._fpsFrameTimes = [];
     this._fpsLastUpdate = 0;
@@ -24,17 +26,31 @@ export class BaseCubeView {
     const width = viewerEl.clientWidth || 1;
     const height = viewerEl.clientHeight || 1;
     this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
-    this.camera.position.set(...cameraPos);
+    this.camera.position.copy(this._defaultCameraPos);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setSize(width, height);
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    this.renderer.domElement.style.touchAction = "none";
     this.viewerEl.appendChild(this.renderer.domElement);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.enableDamping = false;
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.14;
+    this.controls.rotateSpeed = 0.85;
+    this.controls.enablePan = false;
     this.controls.minDistance = minDistance;
     this.controls.maxDistance = maxDistance;
+    this._dampingRafId = null;
+    this._isInteracting = false;
+    this.controls.addEventListener("start", () => {
+      this._isInteracting = true;
+      this._startDampingLoop();
+    });
+    this.controls.addEventListener("end", () => {
+      this._isInteracting = false;
+      this._startDampingLoop();
+    });
     this.controls.addEventListener("change", () => this.render());
 
     this.raycaster = new THREE.Raycaster();
@@ -72,19 +88,29 @@ export class BaseCubeView {
 
   bindBaseEvents() {
     const dom = this.renderer.domElement;
+    let activePointers = 0;
 
     dom.addEventListener("pointerdown", (event) => {
-      this._pointerDownPos = { x: event.clientX, y: event.clientY };
+      activePointers += 1;
+      if (!event.isPrimary || activePointers > 1) {
+        this._pointerDownPos = null;
+        return;
+      }
+      this._pointerDownPos = { x: event.clientX, y: event.clientY, pointerType: event.pointerType };
     });
 
     dom.addEventListener("pointerup", (event) => {
-      if (!this._pointerDownPos) return;
+      activePointers = Math.max(0, activePointers - 1);
+      if (!this._pointerDownPos || !event.isPrimary) return;
       const dx = event.clientX - this._pointerDownPos.x;
       const dy = event.clientY - this._pointerDownPos.y;
+      const maxTapDist = this._pointerDownPos.pointerType === "touch"
+        ? TAP_MAX_DISTANCE_TOUCH_PX
+        : TAP_MAX_DISTANCE_MOUSE_PX;
       this._pointerDownPos = null;
 
       // Ignore orbit drag gestures so rotating the cube doesn't paint stickers
-      if (Math.hypot(dx, dy) > TAP_MAX_DISTANCE_PX) return;
+      if (Math.hypot(dx, dy) > maxTapDist) return;
 
       const rect = dom.getBoundingClientRect();
       this.mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -97,6 +123,7 @@ export class BaseCubeView {
     });
 
     dom.addEventListener("pointercancel", () => {
+      activePointers = 0;
       this._pointerDownPos = null;
     });
 
@@ -109,6 +136,41 @@ export class BaseCubeView {
       }
     });
     resizeObserver.observe(this.viewerEl);
+  }
+
+  _startDampingLoop() {
+    if (this._dampingRafId !== null) return;
+    let idleFrames = 0;
+    const prevPos = this.camera.position.clone();
+
+    const step = () => {
+      this._dampingRafId = null;
+      this.controls.update();
+      const moved = prevPos.distanceToSquared(this.camera.position) > 1e-8;
+      prevPos.copy(this.camera.position);
+
+      if (moved || this._isInteracting) {
+        idleFrames = 0;
+      } else {
+        idleFrames += 1;
+      }
+
+      if (this._isInteracting || idleFrames < 12) {
+        this._dampingRafId = requestAnimationFrame(step);
+      }
+    };
+    this._dampingRafId = requestAnimationFrame(step);
+  }
+
+  resetCameraView() {
+    if (this._dampingRafId !== null) {
+      cancelAnimationFrame(this._dampingRafId);
+      this._dampingRafId = null;
+    }
+    this.camera.position.copy(this._defaultCameraPos);
+    this.controls.target.set(0, 0, 0);
+    this.controls.update();
+    this.render();
   }
 
   orientSticker(mesh, face, offset = 0.495) {

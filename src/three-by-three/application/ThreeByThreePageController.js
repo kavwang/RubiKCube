@@ -55,7 +55,8 @@ export class ThreeByThreePageController {
       onPlayPrev: () => this.playPrevStep(),
       onPlayNext: () => this.playOneStep(),
       onAutoPlayToggle: () => this.toggleAutoPlay(),
-      onJumpToStep: (stepIdx) => this.jumpToStep(stepIdx)
+      onJumpToStep: (stepIdx) => this.jumpToStep(stepIdx),
+      onResetView: () => this.view?.resetCameraView()
     });
 
     bindPlaybackShortcuts(this.doc, {
@@ -282,7 +283,10 @@ export class ThreeByThreePageController {
 
     this.currentStep = 0;
     this.pageView.updateSolutionSteps(this.solutionMoves, this.solutionPhases, this.currentStep);
-    
+    if (this.currentMode !== "solve") {
+      this.setMode("solve");
+    }
+
     if (window.innerWidth < 768) {
       this.pageView.setPanelCollapsed(true);
     }

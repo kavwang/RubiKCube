@@ -24,13 +24,24 @@ export class SegmentedControl {
     }
   }
 
+  /** Updates active segment visually without triggering onChange. */
+  setActive(id) {
+    if (this.activeId === id) return;
+    this.activeId = id;
+    this.updateUI();
+  }
+
   render() {
     this.controlEl = createElement('div', {
-      className: 'segmented-control w-full'
+      className: 'segmented-control w-full',
+      role: 'tablist'
     });
 
     this.options.segments.forEach(seg => {
       const btn = createElement('button', {
+        type: 'button',
+        role: 'tab',
+        'aria-selected': seg.id === this.activeId ? 'true' : 'false',
         className: 'segmented-btn',
         'data-i18n': seg.textKey,
         onclick: () => this.select(seg.id)
@@ -48,7 +59,9 @@ export class SegmentedControl {
 
   updateUI() {
     Object.entries(this.buttons).forEach(([id, btn]) => {
-      if (id === this.activeId) {
+      const isActive = id === this.activeId;
+      btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      if (isActive) {
         btn.classList.add('active');
       } else {
         btn.classList.remove('active');

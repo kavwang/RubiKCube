@@ -471,7 +471,7 @@ export class CameraScannerModal {
 
     // Top bar
     const topBar = createElement("div", {
-      className: "flex items-center justify-between px-4 py-3 bg-black/75 backdrop-blur-md border-b border-white/10 shrink-0 z-10"
+      className: "flex items-center justify-between gap-2 px-3.5 sm:px-4 pt-[calc(0.65rem+env(safe-area-inset-top))] pb-2.5 bg-black/75 backdrop-blur-md border-b border-white/10 shrink-0 z-10"
     });
 
     const titleGroup = createElement("div", { className: "flex flex-col min-w-0" }, [
@@ -481,11 +481,11 @@ export class CameraScannerModal {
       ]))
     ]);
 
-    const topActions = createElement("div", { className: "flex items-center gap-2 shrink-0" });
+    const topActions = createElement("div", { className: "flex items-center gap-1.5 sm:gap-2 shrink-0" });
 
     this.manualGridBtn = createElement("button", {
       type: "button",
-      className: "btn-apple text-[11px] px-2.5 py-1.5 rounded-lg bg-white/15 text-white border border-white/20",
+      className: "btn-apple touch-target-expand text-[11px] px-2.5 py-1.5 min-h-[36px] rounded-lg bg-white/15 text-white border border-white/20",
       onclick: () => {
         this.manualGridMode = !this.manualGridMode;
         this.manualGridBtn.classList.toggle("bg-accent-blue", this.manualGridMode);
@@ -498,7 +498,7 @@ export class CameraScannerModal {
 
     this.torchBtn = createElement("button", {
       type: "button",
-      className: "btn-apple text-xs px-2.5 py-1.5 rounded-lg bg-white/15 text-white border border-white/20 hidden",
+      className: "btn-apple touch-target-expand text-xs px-2.5 py-1.5 min-h-[36px] rounded-lg bg-white/15 text-white border border-white/20 hidden",
       title: i18n.t("camera.toggleTorch"),
       onclick: async () => {
         const on = await this.streamManager.toggleTorch();
@@ -509,7 +509,7 @@ export class CameraScannerModal {
 
     this.switchBtn = createElement("button", {
       type: "button",
-      className: "btn-apple text-xs px-2.5 py-1.5 rounded-lg bg-white/15 text-white border border-white/20 hidden",
+      className: "btn-apple touch-target-expand text-xs px-2.5 py-1.5 min-h-[36px] rounded-lg bg-white/15 text-white border border-white/20 hidden",
       title: i18n.t("camera.switchCamera"),
       onclick: async () => {
         await this.streamManager.switchCamera();
@@ -519,7 +519,7 @@ export class CameraScannerModal {
 
     const closeBtn = createElement("button", {
       type: "button",
-      className: "btn-apple text-xs px-3 py-1.5 rounded-lg bg-white/15 text-white border border-white/20",
+      className: "btn-apple touch-target-expand text-xs px-3 py-1.5 min-h-[36px] rounded-lg bg-white/15 text-white border border-white/20",
       "aria-label": i18n.t("camera.close"),
       onclick: () => this.close()
     }, ["✕"]);
@@ -584,7 +584,7 @@ export class CameraScannerModal {
 
     // Bottom Controls & Review Panel
     const bottomPanel = createElement("div", {
-      className: "bg-neutral-900/95 border-t border-white/10 px-4 pt-3 pb-[calc(0.875rem+env(safe-area-inset-bottom))] flex flex-col gap-3 shrink-0"
+      className: "bg-neutral-900/95 border-t border-white/10 px-3.5 sm:px-4 pt-3 pb-[calc(0.875rem+env(safe-area-inset-bottom))] flex flex-col gap-2.5 sm:gap-3 shrink-0"
     });
 
     // 6-face selector tabs
@@ -593,7 +593,7 @@ export class CameraScannerModal {
     for (const face of SCAN_FACE_ORDER) {
       const btn = createElement("button", {
         type: "button",
-        className: "py-1.5 px-1 rounded-lg text-xs font-bold border transition-all flex items-center justify-center gap-1 cursor-pointer",
+        className: "h-9 px-1 rounded-lg text-xs font-bold border transition-all flex items-center justify-center gap-1 cursor-pointer touch-manipulation",
         onclick: () => this.selectFace(face)
       }, [face]);
       this.faceTabBtns[face] = btn;
@@ -613,21 +613,21 @@ export class CameraScannerModal {
     for (let i = 0; i < this.size * this.size; i += 1) {
       const cellBtn = createElement("button", {
         type: "button",
-        className: "w-6 h-6 rounded border border-white/25 cursor-pointer transition-transform active:scale-95",
+        className: "w-7 h-7 sm:w-8 sm:h-8 rounded border border-white/25 cursor-pointer transition-transform active:scale-95 touch-manipulation",
         onclick: () => this.handleCellOverride(this.activeFace, i)
       });
       this.previewCells.push(cellBtn);
       this.previewGridEl.appendChild(cellBtn);
     }
 
-    const rightReviewCol = createElement("div", { className: "flex-1 min-w-0 flex flex-col gap-1.5" });
+    const rightReviewCol = createElement("div", { className: "flex-1 min-w-0 flex flex-col gap-2" });
 
-    const brushRow = createElement("div", { className: "flex items-center gap-1.5 flex-wrap" });
+    const brushRow = createElement("div", { className: "flex items-center gap-2 flex-wrap" });
     this.brushBtns = {};
     for (const face of ["U", "R", "F", "D", "L", "B"]) {
       const b = createElement("button", {
         type: "button",
-        className: "w-6 h-6 rounded-full border-2 transition-transform cursor-pointer",
+        className: "w-7 h-7 sm:w-8 sm:h-8 rounded-full border-2 transition-transform cursor-pointer touch-target-expand",
         style: { backgroundColor: PALETTE_COLORS[face].hex },
         title: i18n.t(FACE_COLOR_KEY[face]),
         onclick: () => {
@@ -657,7 +657,7 @@ export class CameraScannerModal {
     const actionsRow = createElement("div", { className: "flex items-center gap-2" });
 
     const autoWrap = createElement("label", {
-      className: "flex items-center gap-1.5 text-xs text-white/85 cursor-pointer shrink-0 pr-1"
+      className: "flex items-center gap-1.5 text-xs text-white/85 cursor-pointer shrink-0 pr-1 min-h-[44px]"
     });
     const autoCheckbox = createElement("input", {
       type: "checkbox",
@@ -672,14 +672,14 @@ export class CameraScannerModal {
 
     this.captureBtn = createElement("button", {
       type: "button",
-      className: "btn-apple flex-1 h-10 text-xs sm:text-sm font-semibold rounded-xl bg-white/15 text-white border border-white/25",
+      className: "btn-apple touch-target-expand flex-1 h-11 text-xs sm:text-sm font-semibold rounded-xl bg-white/15 text-white border border-white/25",
       disabled: true,
       onclick: () => this.captureCurrentFace(false)
     }, [i18n.t("camera.captureFace")]);
 
     this.applyBtn = createElement("button", {
       type: "button",
-      className: "btn-apple btn-apple-primary flex-1 h-10 text-xs sm:text-sm font-semibold rounded-xl",
+      className: "btn-apple btn-apple-primary touch-target-expand flex-1 h-11 text-xs sm:text-sm font-semibold rounded-xl",
       onclick: () => this.applyResult()
     }, [i18n.t("camera.applyToCube")]);
 
@@ -745,7 +745,7 @@ export class CameraScannerModal {
       const active = face === this.activeFace;
       btn.textContent = captured ? `${face} ✓` : face;
       btn.className = [
-        "py-1.5 px-1 rounded-lg text-xs font-bold border transition-all flex items-center justify-center cursor-pointer",
+        "h-9 px-1 rounded-lg text-xs font-bold border transition-all flex items-center justify-center cursor-pointer touch-manipulation",
         active ? "bg-accent-blue text-white border-accent-blue" :
         captured ? "bg-green-500/20 text-green-300 border-green-500/40" :
         "bg-white/10 text-white/75 border-white/15"

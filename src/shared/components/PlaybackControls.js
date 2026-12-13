@@ -36,12 +36,12 @@ export class PlaybackControls {
   render() {
     // Integrated 4-button horizontal grid
     this.wrapper = createElement('div', {
-      className: 'grid grid-cols-4 gap-2 w-full select-none'
+      className: 'playback-controls grid grid-cols-4 gap-1.5 sm:gap-2 w-full select-none'
     });
 
     // 1. Reset Button [ ↺ 重設 ]
     this.resetBtn = createElement('button', {
-      className: 'btn-apple touch-target-expand flex items-center justify-center gap-1 sm:gap-1.5 h-11 px-1 sm:px-2 text-xs font-medium rounded-xl border border-border-primary',
+      className: 'btn-apple touch-target-expand flex items-center justify-center gap-1 h-11 px-1 sm:px-2 text-[11px] sm:text-xs font-medium rounded-xl border border-border-primary',
       title: i18n.t('common.resetPlay'),
       onclick: () => this.options.onReset && this.options.onReset()
     }, [
@@ -51,7 +51,7 @@ export class PlaybackControls {
 
     // 2. Prev Button [ ◀ 上一步 ]
     this.prevBtn = createElement('button', {
-      className: 'btn-apple touch-target-expand flex items-center justify-center gap-1 sm:gap-1.5 h-11 px-1 sm:px-2 text-xs font-medium rounded-xl border border-border-primary',
+      className: 'btn-apple touch-target-expand flex items-center justify-center gap-1 h-11 px-1 sm:px-2 text-[11px] sm:text-xs font-medium rounded-xl border border-border-primary',
       title: i18n.t('common.prevStep'),
       onclick: () => this.options.onPrev && this.options.onPrev()
     }, [
@@ -66,7 +66,7 @@ export class PlaybackControls {
     this.autoTextSpan = createElement('span', { 'data-i18n': 'common.autoPlay', className: 'truncate' }, [i18n.t('common.autoPlay')]);
 
     this.autoBtn = createElement('button', {
-      className: 'btn-apple touch-target-expand flex items-center justify-center gap-1 sm:gap-1.5 h-11 px-1 sm:px-2 text-xs font-medium rounded-xl border border-border-primary',
+      className: 'btn-apple touch-target-expand flex items-center justify-center gap-1 h-11 px-1 sm:px-2 text-[11px] sm:text-xs font-medium rounded-xl border border-border-primary',
       title: i18n.t('common.autoPlay'),
       'aria-pressed': 'false',
       onclick: () => this.options.onAutoToggle && this.options.onAutoToggle()
@@ -78,7 +78,7 @@ export class PlaybackControls {
 
     // 4. Next Button [ 下一步 ▶ (藍色主按鈕) ]
     this.nextBtn = createElement('button', {
-      className: 'btn-apple btn-apple-primary touch-target-expand flex items-center justify-center gap-1 sm:gap-1.5 h-11 px-1 sm:px-2 text-xs font-semibold rounded-xl',
+      className: 'btn-apple btn-apple-primary touch-target-expand flex items-center justify-center gap-1 h-11 px-1 sm:px-2 text-[11px] sm:text-xs font-semibold rounded-xl',
       title: i18n.t('common.nextStep'),
       onclick: () => this.options.onNext && this.options.onNext()
     }, [

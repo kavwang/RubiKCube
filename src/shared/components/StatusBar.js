@@ -35,7 +35,7 @@ export class StatusBar {
 
   render() {
     this.wrapper = createElement('div', {
-      className: 'statusBar border border-border-primary rounded-2xl bg-black/5 dark:bg-white/5 px-4 py-3 flex items-center gap-2.5 transition-all duration-300',
+      className: 'statusBar border border-border-primary rounded-xl sm:rounded-2xl bg-black/5 dark:bg-white/5 px-3 py-2 sm:px-4 sm:py-2.5 flex items-center gap-2 transition-all duration-300',
       role: 'status',
       'aria-live': 'polite'
     });
@@ -54,7 +54,7 @@ export class StatusBar {
 
     // Text label
     this.textEl = createElement('p', {
-      className: 'text-xs font-semibold text-text-primary m-0 leading-relaxed'
+      className: 'text-xs font-semibold text-text-primary m-0 leading-snug'
     });
     this.wrapper.appendChild(this.textEl);
 
@@ -67,7 +67,7 @@ export class StatusBar {
 
     // Apply color and icon depending on type
     this.dot.className = 'w-2 h-2 rounded-full animate-pulse shrink-0';
-    this.wrapper.className = 'statusBar border rounded-2xl px-4 py-3 flex items-center gap-2.5 transition-all duration-300';
+    this.wrapper.className = 'statusBar border rounded-xl sm:rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 flex items-center gap-2 transition-all duration-300';
     this.iconEl.innerHTML = '';
 
     if (this.type === 'error') {

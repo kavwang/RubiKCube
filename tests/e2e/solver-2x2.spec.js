@@ -7,8 +7,7 @@ test.describe('2x2 Solver Page', () => {
       window.localStorage.setItem('rubik-theme', 'dark');
     });
     await page.goto('/two-by-two.html');
-    
-    // If mobile, ensure panel is expanded before tests
+
     const isMobile = test.info().project.name.includes('mobile');
     if (isMobile) {
       const toggleBtn = page.locator('#togglePanelBtn');
@@ -21,9 +20,9 @@ test.describe('2x2 Solver Page', () => {
   });
 
   test('should load page layouts and elements', async ({ page }) => {
-    // 3D View and panel should be visible
     await expect(page.locator('#viewer canvas')).toBeVisible();
     await expect(page.locator('#controlPanel')).toBeVisible();
+    await expect(page.locator('#resetViewBtn')).toBeVisible();
 
     // Mode tabs segmented control
     await expect(page.locator('button[data-i18n="common.editMode"]')).toBeVisible();
@@ -31,59 +30,54 @@ test.describe('2x2 Solver Page', () => {
 
     // Palette is shown by default in Edit Mode
     await expect(page.locator('.color-palette-grid button')).toHaveCount(6);
+
+    // Solve CTA is directly reachable from Edit Mode without switching tabs
+    await expect(page.locator('button:has([data-i18n="common.solve"])')).toBeVisible();
   });
 
-  test('should run the solver flow', async ({ page }) => {
+  test('should run the solver flow seamlessly from Edit mode', async ({ page }) => {
+    const isMobile = test.info().project.name.includes('mobile');
+
     // 1. Generate random scramble in Edit mode
     const randomBtn = page.locator('button:has-text("隨機打亂"), button:has-text("Random Scramble")');
     await expect(randomBtn).toBeVisible();
     await randomBtn.click();
 
-    // Verify status indicates scramble was applied
     const statusText = page.locator('.statusBar p');
     await expect(statusText).toBeVisible();
     await expect(statusText).toHaveText(/已套用打亂|Scramble applied/);
 
-    // 2. Switch to Solve Mode
-    const solveModeTab = page.locator('button[data-i18n="common.solveMode"]');
-    await solveModeTab.click();
-
-    // Verify solve view elements
+    // 2. Click Solve directly from Edit mode (auto-switches to Solve mode)
     const solveBtn = page.locator('button:has([data-i18n="common.solve"])');
     await expect(solveBtn).toBeVisible();
-
-    // SolverToggle should be shown
-    await expect(page.locator('button[data-i18n="solver.lbl"]')).toBeVisible();
-
-    // 3. Click Solve
     await solveBtn.click();
 
-    // Verify solver finishes and displays solution
     await expect(statusText).toHaveText(/找到解法|已產生|Optimal solution|LBL tutorial/);
 
-    // Check steps list contains moves
-    const steps = page.locator('ol.list-none li');
-    await expect(steps.first()).toBeVisible();
-
-    // 4. Verify playback controls are visible
-    const nextBtn = page.locator('button[title="下一步"], button[title="Next Step"], button:has-text("下一步"), button:has-text("Next Step")').filter({ visible: true }).first();
-    const prevBtn = page.locator('button[title="上一步"], button[title="Prev Step"], button:has-text("上一步"), button:has-text("Prev")').filter({ visible: true }).first();
-    const resetBtn = page.locator('button[title="回到起點"], button[title="Reset Play"], button:has-text("回到起點"), button:has-text("Reset")').filter({ visible: true }).first();
+    // Playback controls & StatusBar remain visible even when mobile sheet auto-collapses
+    const nextBtn = page.locator('#controlPanel .playback-controls button').nth(3);
+    const prevBtn = page.locator('#controlPanel .playback-controls button').nth(1);
+    const resetBtn = page.locator('#controlPanel .playback-controls button').nth(0);
 
     await expect(nextBtn).toBeVisible();
     await expect(prevBtn).toBeVisible();
     await expect(resetBtn).toBeVisible();
 
-    // Click Next
+    if (isMobile) {
+      // Expand sheet to inspect steps list
+      const toggleBtn = page.locator('#togglePanelBtn');
+      await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+      await toggleBtn.click();
+    }
+
+    const steps = page.locator('ol.list-none li');
+    await expect(steps.first()).toBeVisible();
+
+    // Click Next twice and verify step highlight advances
     await nextBtn.click();
-    
-    // Verify first step (index 0) is now highlighted
     await expect(steps.first()).toHaveClass(/bg-accent-blue/);
 
-    // Click Next again
     await nextBtn.click();
-    
-    // Verify highlight moved to next step (index 1)
     await expect(steps.nth(1)).toHaveClass(/bg-accent-blue/);
   });
 });

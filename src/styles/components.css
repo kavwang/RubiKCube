@@ -5,7 +5,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 8px 16px;
+  padding: 8px 14px;
   border-radius: 10px;
   font-size: 14px;
   font-weight: 500;
@@ -13,6 +13,7 @@
   cursor: pointer;
   border: 1px solid transparent;
   user-select: none;
+  touch-action: manipulation;
   background-color: rgba(0, 0, 0, 0.05);
   color: var(--text-primary);
 }
@@ -245,5 +246,41 @@ input:checked + .slider-apple {
 
 input:checked + .slider-apple:before {
   transform: translateX(20px);
+}
+
+/* Notation keypad chips */
+.move-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  border-radius: 9px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid var(--border-primary);
+  background-color: rgba(0, 0, 0, 0.04);
+  color: var(--text-primary);
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.dark .move-chip {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.move-chip:active {
+  transform: scale(0.94);
+  background-color: rgba(0, 122, 255, 0.18);
+}
+
+/* Mobile bottom sheet drag handle */
+.sheet-handle-pill {
+  width: 36px;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: rgba(134, 134, 139, 0.38);
 }
 }

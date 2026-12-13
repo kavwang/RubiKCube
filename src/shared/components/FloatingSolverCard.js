@@ -42,17 +42,17 @@ export class FloatingSolverCard {
       this._hideTimer = null;
     }
     if (visible && this.moves.length > 0) {
-      this.el.classList.remove('hidden');
+      this.el.classList.add('md:flex');
       // Trigger reflow for slide animation
       void this.el.offsetWidth;
-      this.el.classList.remove('opacity-0', 'translate-y-[-8px]');
+      this.el.classList.remove('opacity-0', 'translate-y-2');
     } else {
-      this.el.classList.add('opacity-0', 'translate-y-[-8px]');
+      this.el.classList.add('opacity-0', 'translate-y-2');
       // Wait for transition to hide
       this._hideTimer = setTimeout(() => {
         this._hideTimer = null;
         if (!this.visible || this.moves.length === 0) {
-          this.el.classList.add('hidden');
+          this.el.classList.remove('md:flex');
         }
       }, 300);
     }
@@ -74,9 +74,9 @@ export class FloatingSolverCard {
       'data-i18n': key
     }, [i18n.t(key) || defaultText]);
 
-    // Centered horizontal floating card avoiding canvas FPS counter overlap
+    // Bottom-centered desktop HUD card (mobile uses dedicated bottom thumb dock)
     this.el = createElement('div', {
-      className: 'absolute top-3 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[440px] p-2 px-3.5 card-apple card-hud text-text-primary flex items-center justify-between z-30 hidden opacity-0 translate-y-[-8px] transition-all duration-300 select-none overflow-hidden'
+      className: 'hidden absolute bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[460px] p-2.5 px-3.5 card-apple card-hud text-text-primary items-center justify-between gap-2 z-30 opacity-0 translate-y-2 transition-all duration-300 select-none overflow-hidden'
     });
 
     // Left side: Step info & current move
@@ -222,7 +222,7 @@ export class FloatingSolverCard {
     if (this.currentStep === 0) {
       this.moveCodeEl.textContent = i18n.t('common.start') || 'START';
       this.moveCodeEl.className = 'text-xs font-bold text-text-secondary tracking-wide shrink-0';
-      this.moveDescEl.textContent = i18n.t('status.solveReady') || '準備解題';
+      this.moveDescEl.textContent = i18n.t('common.readyToStep') || 'Tap Next to start';
     } else {
       const move = this.moves[this.currentStep - 1];
       const desc = describeMove(move, i18n);

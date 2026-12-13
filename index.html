@@ -18,33 +18,42 @@
   <!-- Dynamic Header Container -->
   <div id="header-container"></div>
 
-  <main class="flex-1 max-w-[1100px] w-full mx-auto px-6 py-12 flex flex-col justify-center items-center gap-12">
+  <main class="flex-1 max-w-[1100px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-10 flex flex-col justify-center items-center gap-5 sm:gap-10">
     <!-- Hero Section -->
-    <section class="text-center flex flex-col gap-4 max-w-2xl">
-      <h2 class="text-4xl sm:text-5xl font-extrabold tracking-tight bg-gradient-to-r from-accent-blue to-green-500 bg-clip-text text-transparent pb-1" data-i18n="home.title">
+    <section class="text-center flex flex-col gap-2 sm:gap-3.5 max-w-2xl">
+      <h2 class="text-2xl sm:text-5xl font-extrabold tracking-tight bg-gradient-to-r from-accent-blue to-green-500 bg-clip-text text-transparent pb-0.5" data-i18n="home.title">
         魔術方塊解題器
       </h2>
-      <p class="text-base sm:text-lg text-text-secondary leading-relaxed" data-i18n="home.subtitle">
+      <p class="text-xs sm:text-base text-text-secondary leading-relaxed" data-i18n="home.subtitle">
         選擇你要解的尺寸，進入對應的 3D 教學解題頁。
       </p>
+      <div class="flex items-center justify-center gap-2 flex-wrap pt-0.5">
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium border border-border-primary bg-surface-card text-text-secondary" data-i18n="home.feature3D">3D 互動上色</span>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium border border-border-primary bg-surface-card text-text-secondary" data-i18n="home.featureCamera">相機掃描</span>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium border border-border-primary bg-surface-card text-text-secondary" data-i18n="home.featureFast">極速求解</span>
+      </div>
     </section>
 
     <!-- Cards Section -->
-    <section class="grid grid-cols-1 md:grid-cols-2 gap-8 w-full">
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-8 w-full">
       <!-- 2x2 Card -->
       <article data-href="./two-by-two.html" class="card-apple overflow-hidden flex flex-col group hover:scale-[1.02] active:scale-[0.99] transition-all duration-300 cursor-pointer">
         <!-- 3D Preview Container -->
-        <div class="relative w-full aspect-[16/10] bg-black/5 dark:bg-black/20" id="preview2"></div>
-        <div class="p-6 flex flex-col gap-3 flex-1 justify-between">
-          <div class="flex flex-col gap-2">
-            <h3 class="text-xl font-bold tracking-tight text-text-primary group-hover:text-accent-blue transition-colors duration-200" data-i18n="home.card2x2.title">
+        <div class="relative w-full aspect-[2/1] sm:aspect-[16/10] bg-black/5 dark:bg-black/20" id="preview2">
+          <span class="absolute top-2.5 left-2.5 z-10 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-surface-panel/80 backdrop-blur-md border border-border-primary text-text-primary" data-i18n="home.badge2x2">
+            二階 · 2×2×2
+          </span>
+        </div>
+        <div class="p-4 sm:p-6 flex flex-col gap-2 sm:gap-3 flex-1 justify-between">
+          <div class="flex flex-col gap-1 sm:gap-2">
+            <h3 class="text-lg sm:text-xl font-bold tracking-tight text-text-primary group-hover:text-accent-blue transition-colors duration-200" data-i18n="home.card2x2.title">
               2x2 解題
             </h3>
-            <p class="text-sm text-text-secondary leading-relaxed" data-i18n="home.card2x2.desc">
+            <p class="text-xs sm:text-sm text-text-secondary leading-relaxed" data-i18n="home.card2x2.desc">
               支援貼紙上色輸入、可解狀態檢查、逐步播放最佳解。
             </p>
           </div>
-          <a class="btn-apple btn-apple-primary w-full h-11 text-sm font-semibold rounded-xl mt-3 flex items-center justify-center gap-1.5" href="./two-by-two.html">
+          <a class="btn-apple btn-apple-primary w-full h-10 sm:h-11 text-sm font-semibold rounded-xl mt-2 flex items-center justify-center gap-1.5" href="./two-by-two.html">
             <span data-i18n="home.card2x2.enter">進入 2x2</span>
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
               <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
@@ -56,17 +65,21 @@
       <!-- 3x3 Card -->
       <article data-href="./three-by-three.html" class="card-apple overflow-hidden flex flex-col group hover:scale-[1.02] active:scale-[0.99] transition-all duration-300 cursor-pointer">
         <!-- 3D Preview Container -->
-        <div class="relative w-full aspect-[16/10] bg-black/5 dark:bg-black/20" id="preview3"></div>
-        <div class="p-6 flex flex-col gap-3 flex-1 justify-between">
-          <div class="flex flex-col gap-2">
-            <h3 class="text-xl font-bold tracking-tight text-text-primary group-hover:text-accent-blue transition-colors duration-200" data-i18n="home.card3x3.title">
+        <div class="relative w-full aspect-[2/1] sm:aspect-[16/10] bg-black/5 dark:bg-black/20" id="preview3">
+          <span class="absolute top-2.5 left-2.5 z-10 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-surface-panel/80 backdrop-blur-md border border-border-primary text-text-primary" data-i18n="home.badge3x3">
+            三階 · 3×3×3
+          </span>
+        </div>
+        <div class="p-4 sm:p-6 flex flex-col gap-2 sm:gap-3 flex-1 justify-between">
+          <div class="flex flex-col gap-1 sm:gap-2">
+            <h3 class="text-lg sm:text-xl font-bold tracking-tight text-text-primary group-hover:text-accent-blue transition-colors duration-200" data-i18n="home.card3x3.title">
               3x3 解題
             </h3>
-            <p class="text-sm text-text-secondary leading-relaxed" data-i18n="home.card3x3.desc">
+            <p class="text-xs sm:text-sm text-text-secondary leading-relaxed" data-i18n="home.card3x3.desc">
               輸入打亂公式，產生反解步驟，包含 LBL 教學與 Kociemba 最速解。
             </p>
           </div>
-          <a class="btn-apple btn-apple-primary w-full h-11 text-sm font-semibold rounded-xl mt-3 flex items-center justify-center gap-1.5" href="./three-by-three.html">
+          <a class="btn-apple btn-apple-primary w-full h-10 sm:h-11 text-sm font-semibold rounded-xl mt-2 flex items-center justify-center gap-1.5" href="./three-by-three.html">
             <span data-i18n="home.card3x3.enter">進入 3x3</span>
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
               <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />

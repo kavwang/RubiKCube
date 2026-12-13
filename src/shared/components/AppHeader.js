@@ -17,18 +17,18 @@ export class AppHeader {
   render() {
     // Header container
     const header = createElement('header', {
-      className: 'w-full px-6 py-4 flex items-center justify-between border-b border-border-primary bg-surface-panel/40 backdrop-blur-md sticky top-0 z-50 transition-colors duration-300'
+      className: 'w-full px-3.5 py-2.5 sm:px-6 sm:py-3.5 flex items-center justify-between gap-2 border-b border-border-primary bg-surface-panel/60 backdrop-blur-md sticky top-0 z-50 transition-colors duration-300'
     });
 
     // Left side: Title and Back button
     const leftSide = createElement('div', {
-      className: 'flex items-center gap-4'
+      className: 'flex items-center gap-2.5 sm:gap-4 min-w-0'
     });
 
     if (this.options.showBackBtn) {
       const backBtn = createElement('a', {
         href: './index.html',
-        className: 'btn-apple text-sm flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-primary'
+        className: 'btn-apple touch-target-expand text-xs sm:text-sm flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border-primary shrink-0'
       }, [
         createElement('span', { className: 'flex items-center' }, [
           this.createBackIcon()
@@ -41,7 +41,7 @@ export class AppHeader {
     }
 
     const titleClass = this.options.showBackBtn
-      ? 'text-lg font-semibold tracking-tight text-text-primary hidden sm:block'
+      ? 'text-sm sm:text-lg font-semibold tracking-tight text-text-primary truncate'
       : 'text-base sm:text-lg font-semibold tracking-tight text-text-primary truncate';
 
     const title = createElement('h1', {
@@ -56,7 +56,7 @@ export class AppHeader {
 
     // Right side: Settings (Lang + Theme)
     const rightSide = createElement('div', {
-      className: 'flex items-center gap-3'
+      className: 'flex items-center gap-2 sm:gap-3 shrink-0'
     });
 
     new LanguageSwitcher(rightSide);

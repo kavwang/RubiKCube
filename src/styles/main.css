@@ -57,7 +57,7 @@
   --radius-apple-panel: 20px;
 }
 
-body {
+html, body {
   background-color: var(--surface-bg);
   color: var(--text-primary);
   font-family: var(--font-sans);
@@ -65,4 +65,9 @@ body {
   margin: 0;
   padding: 0;
   overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.overscroll-none {
+  overscroll-behavior: none;
 }

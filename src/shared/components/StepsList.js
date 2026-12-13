@@ -53,22 +53,22 @@ export class StepsList {
 
   render() {
     this.wrapper = createElement('div', {
-      className: 'flex flex-col gap-3 w-full flex-1 overflow-hidden'
+      className: 'flex flex-col gap-2 w-full flex-1 min-h-0 overflow-hidden'
     });
 
     const header = createElement('div', {
-      className: 'flex items-center justify-between'
+      className: 'flex items-center justify-between shrink-0'
     });
 
     const title = createElement('h3', {
-      className: 'text-sm font-semibold text-text-secondary tracking-wide uppercase',
+      className: 'text-xs font-semibold text-text-secondary tracking-wide uppercase',
       'data-i18n': 'common.stepsTitle'
     }, [
       i18n.t('common.stepsTitle')
     ]);
 
     this.counter = createElement('span', {
-      className: 'text-xs font-semibold px-2 py-0.5 bg-accent-blue/10 text-accent-blue rounded-full'
+      className: 'text-xs font-semibold px-2 py-0.5 bg-accent-blue/10 text-accent-blue rounded-full tabular-nums'
     }, ['0 / 0']);
 
     header.appendChild(title);
@@ -77,11 +77,11 @@ export class StepsList {
 
     // List container
     this.listContainer = createElement('div', {
-      className: 'flex-1 overflow-y-auto border border-border-primary rounded-2xl bg-black/5 dark:bg-white/5 p-2 h-[200px] min-h-[150px]'
+      className: 'flex-1 min-h-[120px] overflow-y-auto border border-border-primary rounded-2xl bg-black/5 dark:bg-white/5 p-1.5 sm:p-2'
     });
 
     this.listEl = createElement('ol', {
-      className: 'flex flex-col gap-1.5 list-none p-0 m-0'
+      className: 'flex flex-col gap-1 list-none p-0 m-0'
     });
 
     this.listContainer.appendChild(this.listEl);
@@ -109,19 +109,30 @@ export class StepsList {
           : currentPhase.name;
 
         const header = createElement('div', {
-          className: 'text-xs font-bold text-accent-blue uppercase tracking-wider mt-3 mb-1.5 px-3 border-l-2 border-accent-blue'
+          className: 'text-[11px] font-bold text-accent-blue uppercase tracking-wider mt-2.5 mb-1 px-2.5 border-l-2 border-accent-blue'
         }, [phaseName]);
         this.listEl.appendChild(header);
       }
 
-      // Step element with inner accessible button while keeping highlight class on <li>
       const desc = describeMove(move, i18n);
+      const spaceIdx = desc.indexOf(' ');
+      const token = spaceIdx !== -1 ? desc.slice(0, spaceIdx) : desc;
+      const detail = spaceIdx !== -1 ? desc.slice(spaceIdx + 1).replace(/^\(|\)$/g, '') : '';
+
       const btn = createElement('button', {
         type: 'button',
-        className: 'w-full text-left flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium cursor-pointer bg-transparent border-0 text-inherit',
+        className: 'w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer bg-transparent border-0 text-inherit',
         onclick: () => this.options.onStepClick && this.options.onStepClick(idx + 1)
       }, [
-        createElement('span', { className: 'flex-1 truncate' }, [`${idx + 1}. ${desc}`])
+        createElement('span', {
+          className: 'text-[10px] font-mono text-text-secondary/80 w-5 shrink-0 tabular-nums'
+        }, [`${idx + 1}.`]),
+        createElement('span', {
+          className: 'font-mono font-bold text-xs px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 text-text-primary shrink-0 min-w-[26px] text-center'
+        }, [token]),
+        createElement('span', {
+          className: 'flex-1 truncate text-text-secondary'
+        }, [detail])
       ]);
       const li = createElement('li', {
         className: 'rounded-xl transition-all duration-200 hover:bg-black/10 dark:hover:bg-white/10 text-text-secondary border border-transparent'

@@ -55,7 +55,8 @@ export class TwoByTwoPageController {
       onPlayPrev: () => this.playPrevStep(),
       onPlayNext: () => this.playOneStep(),
       onAutoPlayToggle: () => this.toggleAutoPlay(),
-      onJumpToStep: (stepIdx) => this.jumpToStep(stepIdx)
+      onJumpToStep: (stepIdx) => this.jumpToStep(stepIdx),
+      onResetView: () => this.view?.resetCameraView()
     });
 
     bindPlaybackShortcuts(this.doc, {
@@ -263,6 +264,9 @@ export class TwoByTwoPageController {
     this.playbackCO = this._pendingDecoded.co.slice();
 
     this.pageView.updateSolutionSteps(this.solutionMoves, this.solutionPhases, this.currentStep);
+    if (this.currentMode !== "solve") {
+      this.setMode("solve");
+    }
     if (window.innerWidth < 768) {
       this.pageView.setPanelCollapsed(true);
     }
