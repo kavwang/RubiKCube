@@ -3,6 +3,7 @@ import { SolverPageBaseView } from "../../shared/components/SolverPageBaseView.j
 export class TwoByTwoPageView extends SolverPageBaseView {
   constructor(doc, controllerCallbacks) {
     super(doc, {
+      size: 2,
       titleKey: "home.card2x2.title",
       method2Key: "solver.fastest2x2",
       initialStatusKey: "status.initializing",

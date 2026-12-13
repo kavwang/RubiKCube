@@ -188,4 +188,45 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
     await editTab.click();
     await expect(page.locator('.color-palette-grid button').first()).toContainText('(U)');
   });
+
+  test('should support 2D Cube Net, Skin Selector, Flip View, Sound Toggle, and Phase Progress Bar', async ({ page }) => {
+    // Sound toggle in header
+    const soundBtn = page.locator('button[aria-label="Toggle Sound"]');
+    await expect(soundBtn).toBeVisible();
+    await expect(soundBtn).toHaveAttribute('aria-pressed', 'true');
+    await soundBtn.click();
+    await expect(soundBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // Flip view button in viewport toolbar
+    const flipBtn = page.locator('#flipViewBtn');
+    await expect(flipBtn).toBeVisible();
+    await flipBtn.click();
+    await expect(flipBtn).toContainText(/回到正面|Flip Front/);
+    await flipBtn.click();
+    await expect(flipBtn).toContainText(/翻看背面|Flip Back/);
+
+    // 2D Cube Net toggle
+    const netToggle = page.locator('button:has([data-i18n="common.cubeNetToggle"])');
+    await expect(netToggle).toBeVisible();
+    await netToggle.click();
+    await expect(netToggle).toHaveAttribute('aria-expanded', 'true');
+
+    // Skin selector (Classic / Stickerless / Carbon)
+    const stickerlessTab = page.locator('button[data-i18n="common.skinStickerless"]');
+    await expect(stickerlessTab).toBeVisible();
+    await stickerlessTab.click();
+    await expect(stickerlessTab).toHaveAttribute('aria-selected', 'true');
+
+    // Scramble & Solve to verify Phase Progress Bar
+    await page.locator('button:has-text("隨機打亂"), button:has-text("Random Scramble")').click();
+    await page.locator('button:has([data-i18n="common.solve"])').click();
+    await expect(page.locator('.statusBar p')).toHaveText(/找到解法|已產生|Optimal solution|LBL tutorial/);
+
+    const isMobile = test.info().project.name.includes('mobile');
+    if (isMobile) {
+      await page.locator('#togglePanelBtn').click();
+    }
+
+    await expect(page.locator('#controlPanel button:has-text("第一層"), #controlPanel button:has-text("Layer 1")')).toBeVisible();
+  });
 });

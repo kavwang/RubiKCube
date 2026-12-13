@@ -1,6 +1,13 @@
 import * as THREE from "three";
-import { FACE_STYLE, LAYER_COORD, MOVE_FACE } from "../config/two-by-two-constants.js";
-import { BaseCubeView } from "../../shared/infrastructure/base-cube-view.js";
+import { LAYER_COORD, MOVE_FACE } from "../config/two-by-two-constants.js";
+import { BaseCubeView, normalToWorldFace } from "../../shared/infrastructure/base-cube-view.js";
+import {
+  SKIN_CONFIG,
+  createBeveledStickerGeometry,
+  createCoreBodyMaterial,
+  createRoundedCubieGeometry,
+  createStickerMaterials
+} from "../../shared/infrastructure/cube-visuals.js";
 
 const CUBE_COORDS = {
   URF: [1, 1, 1],
@@ -13,41 +20,40 @@ const CUBE_COORDS = {
   DRB: [1, -1, -1]
 };
 
+const COORD_TO_CORNER = Object.fromEntries(
+  Object.entries(CUBE_COORDS).map(([name, [x, y, z]]) => [`${x},${y},${z}`, name])
+);
+
 export class CubeView extends BaseCubeView {
-  constructor({ viewerEl, corners, posFaces, onStickerClick, fpsCounterEl }) {
+  constructor({ viewerEl, corners, posFaces, onStickerClick, onSwipeMove, fpsCounterEl, skin = "classic" }) {
     super({
       viewerEl,
       onStickerClick,
+      onSwipeMove,
       fpsCounterEl,
       cameraPos: [3.8, 3.2, 4.3],
       minDistance: 2.8,
-      maxDistance: 9
+      maxDistance: 9,
+      shadowY: -1.45,
+      shadowSize: 3.6,
+      guideRadius: 1.78,
+      layerSpacing: LAYER_COORD
     });
     this.corners = corners;
     this.posFaces = posFaces;
+    this._skin = SKIN_CONFIG[skin] ? skin : "classic";
 
     this.cubeRoot = new THREE.Group();
     this.scene.add(this.cubeRoot);
     this.cubies = [];
     this.stickerMeshByKey = new Map();
 
-    this.cubieBox = new THREE.BoxGeometry(0.98, 0.98, 0.98);
-    this.stickerGeo = new THREE.PlaneGeometry(0.8, 0.8);
-    this.stickerMaterials = this.createStickerMaterials();
+    const cfg = SKIN_CONFIG[this._skin];
+    this.cubieBox = createRoundedCubieGeometry(cfg.cubieSize2, cfg.cubieRadius, 3);
+    this.stickerGeo = createBeveledStickerGeometry(cfg.stickerSize2, cfg.stickerRadius, cfg.stickerDepth);
+    this.stickerMaterials = createStickerMaterials(this._skin);
 
     this.render();
-  }
-
-  createStickerMaterials() {
-    return {
-      null: new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.7, metalness: 0.0 }),
-      U: new THREE.MeshStandardMaterial({ color: FACE_STYLE.U.color, roughness: 0.65, metalness: 0.0 }),
-      R: new THREE.MeshStandardMaterial({ color: FACE_STYLE.R.color, roughness: 0.65, metalness: 0.0 }),
-      F: new THREE.MeshStandardMaterial({ color: FACE_STYLE.F.color, roughness: 0.65, metalness: 0.0 }),
-      D: new THREE.MeshStandardMaterial({ color: FACE_STYLE.D.color, roughness: 0.65, metalness: 0.0 }),
-      L: new THREE.MeshStandardMaterial({ color: FACE_STYLE.L.color, roughness: 0.65, metalness: 0.0 }),
-      B: new THREE.MeshStandardMaterial({ color: FACE_STYLE.B.color, roughness: 0.65, metalness: 0.0 })
-    };
   }
 
   getHighlightableCorners() {
@@ -57,8 +63,8 @@ export class CubeView extends BaseCubeView {
   buildCubeFromState(stickerState) {
     if (this.cubies.length === 8) {
       this.clearHighlights();
-      this.setStickerState(stickerState);
       this.resetCubieTransforms();
+      this.setStickerState(stickerState);
       return;
     }
 
@@ -67,6 +73,8 @@ export class CubeView extends BaseCubeView {
     this.cubies = [];
     this.stickerMeshes = [];
     this.stickerMeshByKey.clear();
+
+    const offset = SKIN_CONFIG[this._skin].offset2;
 
     for (const corner of this.corners) {
       const [rx, ry, rz] = CUBE_COORDS[corner];
@@ -78,8 +86,7 @@ export class CubeView extends BaseCubeView {
       group.position.set(x, y, z);
       group.userData.defaultPosition = new THREE.Vector3(x, y, z);
 
-      // Each cubie gets its own body material so it can be highlighted independently
-      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8, metalness: 0.0 });
+      const bodyMat = createCoreBodyMaterial(this._skin);
       const bodyMesh = new THREE.Mesh(this.cubieBox, bodyMat);
       group.add(bodyMesh);
 
@@ -95,8 +102,10 @@ export class CubeView extends BaseCubeView {
         const key = `${corner}_${face}`;
         const faceLetter = stickerState.get(key) ?? null;
         const sticker = new THREE.Mesh(this.stickerGeo, this.stickerMaterials[faceLetter]);
-        this.orientSticker(sticker, face, 0.495);
+        this.orientSticker(sticker, face, offset);
         sticker.userData.key = key;
+        sticker.userData.localFace = face;
+        sticker.userData.colorFace = faceLetter;
         group.add(sticker);
         this.stickerMeshes.push(sticker);
         this.stickerMeshByKey.set(key, sticker);
@@ -108,20 +117,95 @@ export class CubeView extends BaseCubeView {
     this.render();
   }
 
+  getSlotKeyForSticker(sticker) {
+    const group = sticker?.parent;
+    if (!group) return null;
+    const rx = Math.round(group.position.x / LAYER_COORD);
+    const ry = Math.round(group.position.y / LAYER_COORD);
+    const rz = Math.round(group.position.z / LAYER_COORD);
+    const corner = COORD_TO_CORNER[`${rx},${ry},${rz}`];
+    if (!corner) return null;
+    const wq = new THREE.Quaternion();
+    sticker.getWorldQuaternion(wq);
+    const worldFace = normalToWorldFace(new THREE.Vector3(0, 0, 1).applyQuaternion(wq));
+    return `${corner}_${worldFace}`;
+  }
+
+  getCurrentStickerState() {
+    const state = new Map();
+    for (const sticker of this.stickerMeshes) {
+      const slotKey = this.getSlotKeyForSticker(sticker);
+      if (slotKey) {
+        state.set(slotKey, sticker.userData.colorFace ?? null);
+      }
+    }
+    return state;
+  }
+
+  setSkin(skin) {
+    const next = SKIN_CONFIG[skin] ? skin : "classic";
+    if (this._skin === next) return;
+    this._skin = next;
+    const cfg = SKIN_CONFIG[next];
+
+    const oldCubieBox = this.cubieBox;
+    const oldStickerGeo = this.stickerGeo;
+    const oldBodyMats = this.cubies.map((c) => c.bodyMat);
+    const oldStickerMats = Object.values(this.stickerMaterials);
+
+    this.cubieBox = createRoundedCubieGeometry(cfg.cubieSize2, cfg.cubieRadius, 3);
+    this.stickerGeo = createBeveledStickerGeometry(cfg.stickerSize2, cfg.stickerRadius, cfg.stickerDepth);
+    this.stickerMaterials = createStickerMaterials(next);
+
+    for (const c of this.cubies) {
+      c.bodyMesh.geometry = this.cubieBox;
+      c.bodyMat = createCoreBodyMaterial(next);
+      c.bodyMesh.material = c.bodyMat;
+    }
+
+    for (const sticker of this.stickerMeshes) {
+      sticker.geometry = this.stickerGeo;
+      this.orientSticker(sticker, sticker.userData.localFace, cfg.offset2);
+      sticker.material = this.stickerMaterials[sticker.userData.colorFace ?? null];
+    }
+
+    oldCubieBox.dispose();
+    oldStickerGeo.dispose();
+    oldBodyMats.forEach((m) => m.dispose());
+    oldStickerMats.forEach((m) => m.dispose());
+
+    this.render();
+  }
+
   setStickerState(state) {
-    for (const [key, sticker] of this.stickerMeshByKey.entries()) {
-      const faceLetter = state.get(key) ?? null;
+    for (const sticker of this.stickerMeshes) {
+      const slotKey = this.getSlotKeyForSticker(sticker);
+      const faceLetter = state.get(slotKey) ?? null;
+      sticker.userData.colorFace = faceLetter;
       sticker.material = this.stickerMaterials[faceLetter];
     }
     this.render();
   }
 
-  setSingleSticker(key, faceLetter) {
-    const sticker = this.stickerMeshByKey.get(key);
-    if (sticker) {
-      sticker.material = this.stickerMaterials[faceLetter ?? null];
+  setSingleSticker(slotKey, faceLetter) {
+    let target = null;
+    for (const sticker of this.stickerMeshes) {
+      if (this.getSlotKeyForSticker(sticker) === slotKey) {
+        target = sticker;
+        break;
+      }
+    }
+    if (!target) target = this.stickerMeshByKey.get(slotKey);
+    if (target) {
+      target.userData.colorFace = faceLetter ?? null;
+      target.material = this.stickerMaterials[faceLetter ?? null];
+      this.popSticker(target);
       this.render();
     }
+  }
+
+  celebrateSolved() {
+    this.playSolvedCelebration(this.cubeRoot);
   }
 
   resetCubieTransforms() {
@@ -154,7 +238,20 @@ export class CubeView extends BaseCubeView {
       .map((c) => c.mesh)
       .filter((m) => Math.abs(m.position[spec.axis] - spec.layer) < 0.1);
 
-    return { axis: spec.axis, targetAngle: spec.angle * turns, layer };
+    return { axis: spec.axis, layerCoord: spec.layer, targetAngle: spec.angle * turns, layer };
+  }
+
+  showGuideForMove(moveId) {
+    if (moveId === null || moveId === undefined) {
+      this.hideMoveGuide();
+      return;
+    }
+    const spec = this._getMoveSpec(moveId);
+    this.showMoveGuide({
+      axis: spec.axis,
+      layerCoord: spec.layerCoord,
+      angle: spec.targetAngle
+    });
   }
 
   _snapLayer = (layer) => {

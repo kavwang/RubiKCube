@@ -8,6 +8,9 @@ import { StepsList } from './StepsList.js';
 import { StatusBar } from './StatusBar.js';
 import { FloatingSolverCard } from './FloatingSolverCard.js';
 import { ScrambleInputBar } from './ScrambleInputBar.js';
+import { CubeNetPreview } from './CubeNetPreview.js';
+import { PhaseProgressBar } from './PhaseProgressBar.js';
+import { SkinSelector, getSavedSkin } from './SkinSelector.js';
 import { byId, createElement } from '../utils/dom-helpers.js';
 import { describeMove } from '../utils/move-description.js';
 import i18n from '../../i18n/i18n.js';
@@ -15,7 +18,7 @@ import i18n from '../../i18n/i18n.js';
 export class SolverPageBaseView {
   constructor(doc, config, controllerCallbacks) {
     this.doc = doc;
-    this.config = config; // { titleKey, method2Key, initialStatusKey, hasScrambleInput }
+    this.config = config; // { size, titleKey, method2Key, initialStatusKey, hasScrambleInput }
     this.callbacks = controllerCallbacks;
     this._currentMode = 'edit';
     this._moves = [];
@@ -55,10 +58,10 @@ export class SolverPageBaseView {
 
     // --- Edit Panel ---
     this.editPanelEl = createElement('div', {
-      className: 'flex flex-col gap-3 w-full'
+      className: 'flex flex-col gap-2.5 w-full'
     });
 
-    // 2x2 Quick Action Grid: Scan + Random on row 1, Reset Solved + Clear on row 2
+    // 2x2 Quick Action Grid: Scan + Random on row 1
     const primaryActionsRow = createElement('div', {
       className: 'grid grid-cols-2 gap-2 w-full'
     });
@@ -92,10 +95,24 @@ export class SolverPageBaseView {
       });
     }
 
+    // Interaction Tool Mode (Paint vs Swipe-Turn Layer)
+    this.toolControl = new SegmentedControl(this.editPanelEl, {
+      segments: [
+        { id: 'paint', textKey: 'common.toolPaint' },
+        { id: 'turn', textKey: 'common.toolTurn' }
+      ],
+      activeId: 'paint',
+      onChange: (tool) => {
+        this.callbacks.onToolModeChange?.(tool);
+      }
+    });
+
     // Color Palette
     this.palette = new ColorPalette(this.editPanelEl, {
       activeColor: 'U',
       onColorSelect: (colorKey) => {
+        this.toolControl.setActive('paint');
+        this.callbacks.onToolModeChange?.('paint');
         this.callbacks.onColorSelect?.(colorKey);
       }
     });
@@ -125,11 +142,23 @@ export class SolverPageBaseView {
     secondaryEditRow.appendChild(this.clearBtn);
     this.editPanelEl.appendChild(secondaryEditRow);
 
+    // 2D Interactive Cube Net Preview
+    this.cubeNet = new CubeNetPreview(this.editPanelEl, {
+      size: this.config.size || 3,
+      onCellClick: (slotKey) => this.callbacks.onNetCellClick?.(slotKey)
+    });
+
+    // Cube Appearance Skin Selector (Classic / Stickerless / Carbon)
+    this.skinSelector = new SkinSelector(this.editPanelEl, {
+      activeSkin: getSavedSkin(),
+      onChange: (skin) => this.callbacks.onSkinChange?.(skin)
+    });
+
     this.panel.appendChild(this.editPanelEl);
 
     // --- Solve Panel ---
     this.solvePanelEl = createElement('div', {
-      className: 'flex flex-col gap-3 w-full flex-1 min-h-0 hidden'
+      className: 'flex flex-col gap-2.5 w-full flex-1 min-h-0 hidden'
     });
 
     this.solverToggle = new SolverToggle(this.solvePanelEl, {
@@ -139,6 +168,10 @@ export class SolverPageBaseView {
       onChange: (method) => {
         this.callbacks.onSolverMethodChange?.(method);
       }
+    });
+
+    this.phaseBar = new PhaseProgressBar(this.solvePanelEl, {
+      onPhaseClick: (stepIdx) => this.callbacks.onJumpToStep?.(stepIdx)
     });
 
     this.stepsList = new StepsList(this.solvePanelEl, {
@@ -218,13 +251,25 @@ export class SolverPageBaseView {
     this.panel.showFooter(true);
     this.playbackControls.show(false);
 
-    // --- 3D Viewport Toolbar (Reset Camera View) & Desktop HUD ---
+    // --- 3D Viewport Toolbar (Flip Back + Reset View) & Desktop HUD ---
     const viewerEl = byId('viewer', this.doc);
     const viewerSection = viewerEl.parentElement;
+    this.ambientGlowEl = byId('ambientGlow', this.doc);
+
+    this.flipViewBtn = byId('flipViewBtn', this.doc);
+    if (this.flipViewBtn) {
+      this.flipViewBtn.addEventListener('click', () => {
+        const isBack = this.callbacks.onFlipView?.();
+        this.updateFlipButtonLabel(Boolean(isBack));
+      });
+    }
 
     const resetViewBtn = byId('resetViewBtn', this.doc);
     if (resetViewBtn) {
-      resetViewBtn.addEventListener('click', () => this.callbacks.onResetView?.());
+      resetViewBtn.addEventListener('click', () => {
+        this.callbacks.onResetView?.();
+        this.updateFlipButtonLabel(false);
+      });
     }
 
     this.floatingCard = new FloatingSolverCard(viewerSection, {
@@ -233,6 +278,28 @@ export class SolverPageBaseView {
       onNext: () => this.callbacks.onPlayNext?.(),
       onAutoToggle: () => this.callbacks.onAutoPlayToggle?.()
     });
+  }
+
+  updateFlipButtonLabel(isBack) {
+    if (!this.flipViewBtn) return;
+    const key = isBack ? 'common.flipFront' : 'common.flipBack';
+    const labelSpan = this.flipViewBtn.querySelector('span[data-i18n]');
+    if (labelSpan) {
+      labelSpan.setAttribute('data-i18n', key);
+      labelSpan.textContent = i18n.t(key);
+    }
+    this.flipViewBtn.setAttribute('data-i18n-title', key);
+    this.flipViewBtn.title = i18n.t(key);
+  }
+
+  setAmbientState(state) {
+    if (this.ambientGlowEl) {
+      this.ambientGlowEl.setAttribute('data-state', state);
+    }
+  }
+
+  updateCubeNet(stickerState) {
+    this.cubeNet?.setState(stickerState);
   }
 
   setMode(mode, hasSolution) {
@@ -298,6 +365,7 @@ export class SolverPageBaseView {
   updateSolutionSteps(solutionMoves, solutionPhases, currentStep) {
     this._moves = solutionMoves;
     this._currentStep = currentStep;
+    this.phaseBar.setPhases(solutionPhases, solutionMoves.length, currentStep);
     this.stepsList.setSteps(solutionMoves, solutionPhases, currentStep);
     this.floatingCard.setSteps(solutionMoves, currentStep);
     this.floatingCard.show(this._currentMode === 'solve' && solutionMoves.length > 0);
@@ -306,6 +374,7 @@ export class SolverPageBaseView {
 
   updateCurrentStep(currentStep) {
     this._currentStep = currentStep;
+    this.phaseBar.setCurrentStep(currentStep);
     this.stepsList.setCurrentStep(currentStep);
     this.floatingCard.setCurrentStep(currentStep);
     this.updateMobileSolveHud();
@@ -314,6 +383,7 @@ export class SolverPageBaseView {
   hideSolutionView() {
     this._moves = [];
     this._currentStep = 0;
+    this.phaseBar.setPhases([], 0, 0);
     this.stepsList.setSteps([], []);
     this.floatingCard.setSteps([], 0);
     this.floatingCard.show(false);

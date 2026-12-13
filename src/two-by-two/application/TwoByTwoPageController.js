@@ -1,4 +1,4 @@
-import { CORNERS, FACE_ORDER, FACE_STYLE, POS_FACES } from "../config/two-by-two-constants.js";
+import { CORNERS, MOVE_FACE, POS_FACES } from "../config/two-by-two-constants.js";
 import { cubieToStickerState, decodeCubeFromStickers, makeSolvedStickerState } from "../domain/two-by-two-cube-state.js";
 import { applyMoveCOMulti, applyMoveCPMulti } from "../domain/two-by-two-moves.js";
 import { generateRandomSolvableState } from "../domain/two-by-two-solver-service.js";
@@ -9,9 +9,19 @@ import i18n from "../../i18n/i18n.js";
 import { byId, bindPlaybackShortcuts } from "../../shared/utils/dom-helpers.js";
 import { translateDomainError2x2 } from "../../shared/utils/error-helpers.js";
 import { CameraScannerModal } from "../../shared/components/CameraScannerModal.js";
+import { getSavedSkin } from "../../shared/components/SkinSelector.js";
+import soundFX from "../../shared/utils/sound-fx.js";
 
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function moveTokenToId(token) {
+  const faceIdx = MOVE_FACE.indexOf(token[0]);
+  if (faceIdx < 0) return -1;
+  const suffix = token.slice(1);
+  const sIdx = suffix === "2" ? 1 : suffix === "'" ? 2 : 0;
+  return faceIdx * 3 + sIdx;
 }
 
 export class TwoByTwoPageController {
@@ -19,7 +29,6 @@ export class TwoByTwoPageController {
     this.doc = doc;
     this.solverReady = false;
 
-    // Solver Web Worker
     this.solverWorker = new Worker(new URL("./two-by-two-solver.worker.js", import.meta.url), { type: "module" });
     this.solverWorker.onmessage = this.handleWorkerMessage.bind(this);
     this.solverWorker.onerror = this.handleWorkerError.bind(this);
@@ -38,14 +47,15 @@ export class TwoByTwoPageController {
 
     this.stickerState = makeSolvedStickerState();
 
-    // i18n Initial setup
     i18n.init();
 
-    // Setup UI components via View
     this.pageView = new TwoByTwoPageView(this.doc, {
       onModeChange: (mode) => { if (!this.animationBusy) this.setMode(mode); },
       onCameraScan: () => this.openCameraScanner(),
+      onToolModeChange: (tool) => this.view?.setInteractionMode(tool),
       onColorSelect: (colorKey) => { this.selectedFace = colorKey; },
+      onNetCellClick: (slotKey) => this.onStickerClick(slotKey),
+      onSkinChange: (skin) => this.view?.setSkin(skin),
       onRandomScramble: () => this.handleRandomScramble(),
       onFillSolved: () => this.handleFillSolved(),
       onClearColors: () => this.handleClearColors(),
@@ -56,6 +66,7 @@ export class TwoByTwoPageController {
       onPlayNext: () => this.playOneStep(),
       onAutoPlayToggle: () => this.toggleAutoPlay(),
       onJumpToStep: (stepIdx) => this.jumpToStep(stepIdx),
+      onFlipView: () => this.view?.toggleBackView(),
       onResetView: () => this.view?.resetCameraView()
     });
 
@@ -66,16 +77,18 @@ export class TwoByTwoPageController {
       isSolveMode: () => this.currentMode === "solve" && this.solutionMoves.length > 0
     });
 
-    // Setup 3D Cube View
     this.view = new CubeView({
       viewerEl: byId("viewer", this.doc),
       corners: CORNERS,
       posFaces: POS_FACES,
       onStickerClick: (key) => this.onStickerClick(key),
-      fpsCounterEl: byId("fpsCounter", this.doc)
+      onSwipeMove: (moveToken) => this.handleSwipeTurn(moveToken),
+      fpsCounterEl: byId("fpsCounter", this.doc),
+      skin: getSavedSkin()
     });
 
     this.view.buildCubeFromState(this.stickerState);
+    this.pageView.updateCubeNet(this.stickerState);
     this.bootstrapSolver();
 
     i18n.updateDOM(this.doc);
@@ -103,15 +116,41 @@ export class TwoByTwoPageController {
     this.stickerState.set(key, this.selectedFace);
     this.view.setSingleSticker(key, this.selectedFace);
     this.view.clearHighlights();
+    this.pageView.updateCubeNet(this.stickerState);
+    this.pageView.setAmbientState("idle");
+    soundFX.playPaint();
     this.clearSolutionView();
+  }
+
+  async handleSwipeTurn(moveToken) {
+    if (this.animationBusy || this.currentMode !== "edit") return;
+    const moveId = moveTokenToId(moveToken);
+    if (moveId < 0) return;
+
+    this.animationBusy = true;
+    this.updateControlsState();
+
+    soundFX.playTurn();
+    await this.view.animateMove(moveId, 170);
+
+    this.stickerState = this.view.getCurrentStickerState();
+    this.view.clearHighlights();
+    this.pageView.updateCubeNet(this.stickerState);
+    this.pageView.setAmbientState("idle");
+    this.clearSolutionView();
+
+    this.animationBusy = false;
+    this.updateControlsState();
   }
 
   setMode(mode) {
     this.currentMode = mode;
     this.stopAuto();
+    this.view?.setEditHoverEnabled(mode === "edit");
 
     const hasSolution = this.solutionMoves && this.solutionMoves.length > 0;
     this.pageView.setMode(mode, hasSolution);
+    this.updateMoveGuide();
 
     if (mode === "solve") {
       this.view.resetRootRotation();
@@ -121,8 +160,23 @@ export class TwoByTwoPageController {
     }
   }
 
+  updateMoveGuide() {
+    if (!this.view) return;
+    if (
+      this.currentMode === "solve" &&
+      !this.animationBusy &&
+      this.solutionMoves.length > 0 &&
+      this.currentStep < this.solutionMoves.length
+    ) {
+      this.view.showGuideForMove(this.solutionMoves[this.currentStep]);
+    } else {
+      this.view.hideMoveGuide();
+    }
+  }
+
   handleWorkerError(error) {
     this.animationBusy = false;
+    this.pageView.setAmbientState("idle");
     this.updateControlsState();
     this.clearSolutionView();
     const msg = error?.message || "Worker error";
@@ -145,6 +199,9 @@ export class TwoByTwoPageController {
     const example = generateRandomSolvableState();
     this.stickerState = new Map(example.state);
     this.view.buildCubeFromState(this.stickerState);
+    this.pageView.updateCubeNet(this.stickerState);
+    this.pageView.setAmbientState("idle");
+    soundFX.playTurn();
     this.clearSolutionView();
     this.pageView.statusBar.setRawText(
       i18n.t("status.scrambleApplied", { n: example.scramble.length }) + `: ${example.scramble.join(" ")}`,
@@ -156,6 +213,9 @@ export class TwoByTwoPageController {
     if (this.animationBusy) return;
     this.stickerState = makeSolvedStickerState();
     this.view.buildCubeFromState(this.stickerState);
+    this.pageView.updateCubeNet(this.stickerState);
+    this.pageView.setAmbientState("idle");
+    soundFX.playPaint();
     this.clearSolutionView();
     this.pageView.statusBar.setStatus("status.manualSolveInfo", {}, "success");
   }
@@ -166,6 +226,8 @@ export class TwoByTwoPageController {
     for (const key of this.stickerState.keys()) blank.set(key, null);
     this.stickerState = blank;
     this.view.setStickerState(blank);
+    this.pageView.updateCubeNet(this.stickerState);
+    this.pageView.setAmbientState("idle");
     this.clearSolutionView();
     this.pageView.statusBar.setStatus("status.clearedInfo", {}, "warning");
   }
@@ -181,6 +243,9 @@ export class TwoByTwoPageController {
         }
         this.view.buildCubeFromState(this.stickerState);
         this.view.clearHighlights();
+        this.pageView.updateCubeNet(this.stickerState);
+        this.pageView.setAmbientState("idle");
+        soundFX.playSolveReady();
         this.clearSolutionView();
         this.pageView.statusBar.setStatus("camera.appliedSuccess", {}, "success");
       }
@@ -195,6 +260,7 @@ export class TwoByTwoPageController {
       return;
     }
 
+    this.stickerState = this.view.getCurrentStickerState();
     const decoded = decodeCubeFromStickers(this.stickerState);
     if (!decoded.ok) {
       const translatedMsg = translateDomainError2x2(decoded.message);
@@ -208,6 +274,7 @@ export class TwoByTwoPageController {
     this.view.clearHighlights();
     this._pendingDecoded = decoded;
     this.pageView.statusBar.setStatus("status.solving");
+    this.pageView.setAmbientState("solving");
     this.animationBusy = true;
     this.updateControlsState();
 
@@ -221,6 +288,7 @@ export class TwoByTwoPageController {
     this.updateControlsState();
 
     if (!result.ok) {
+      this.pageView.setAmbientState("idle");
       const translatedMsg = translateDomainError2x2(result.message);
       this.pageView.statusBar.setRawText(translatedMsg, "error");
       return;
@@ -238,7 +306,6 @@ export class TwoByTwoPageController {
         this.solutionPhases.push({ name: resultPhases[currentPhase].name, startIdx: newIdx });
         currentPhase++;
       }
-      // Expand double moves into two single moves for animation playback
       if (moveId % 3 === 1) {
         const half = moveId - 1;
         this.solutionMoves.push(half, half);
@@ -271,10 +338,15 @@ export class TwoByTwoPageController {
       this.pageView.setPanelCollapsed(true);
     }
     this.updateControlsState();
+    this.updateMoveGuide();
 
     if (this.solutionMoves.length === 0) {
+      this.pageView.setAmbientState("solved");
+      soundFX.playSolvedFanfare();
       this.pageView.statusBar.setStatus("status.solvedAlready", {}, "success");
     } else {
+      this.pageView.setAmbientState("idle");
+      soundFX.playSolveReady();
       const solverKey = this.solverMethod === "lbl" ? "status.solveDoneLBL" : "status.solveDoneOptimal";
       this.pageView.statusBar.setStatus(solverKey, { n: this.solutionMoves.length }, "success");
     }
@@ -283,13 +355,14 @@ export class TwoByTwoPageController {
   clearSolutionView() {
     this.stopAuto();
     this.view?.clearHighlights();
+    this.view?.hideMoveGuide();
     this.solutionMoves = [];
     this.solutionPhases = [];
     this.currentStep = 0;
     this.initialStickerState = null;
     this.playbackCP = null;
     this.playbackCO = null;
-    
+
     this.pageView.hideSolutionView();
     this.updateControlsState();
   }
@@ -319,9 +392,12 @@ export class TwoByTwoPageController {
 
     this.currentStep = 0;
     this.pageView.updateCurrentStep(this.currentStep);
-    
+    this.pageView.updateCubeNet(this.stickerState);
+    this.pageView.setAmbientState("idle");
+
     this.animationBusy = false;
     this.updateControlsState();
+    this.updateMoveGuide();
     this.pageView.statusBar.setStatus("status.backToStart", {}, "success");
   }
 
@@ -329,20 +405,21 @@ export class TwoByTwoPageController {
     if (this.animationBusy || this.currentStep <= 0) return;
     this.stopAuto();
     this.animationBusy = true;
+    this.view.hideMoveGuide();
     this.updateControlsState();
 
     this.currentStep -= 1;
     const moveId = this.solutionMoves[this.currentStep];
-    // Invert the move
     const inverseMoveId = moveId % 3 === 0 ? moveId + 2 : (moveId % 3 === 2 ? moveId - 2 : moveId);
-    
+
+    soundFX.playTurn();
     await this.view.animateMove(inverseMoveId, 270);
-    
-    // Sync internal state and rebuild view to snap stickers correctly
+
     this.syncPlaybackState(this.currentStep);
     this.view.buildCubeFromState(this.stickerState);
-
+    this.pageView.updateCubeNet(this.stickerState);
     this.pageView.updateCurrentStep(this.currentStep);
+    this.pageView.setAmbientState("idle");
 
     if (this.currentStep === 0) {
       this.pageView.statusBar.setStatus("status.backToStart", {}, "success");
@@ -352,12 +429,14 @@ export class TwoByTwoPageController {
 
     this.animationBusy = false;
     this.updateControlsState();
+    this.updateMoveGuide();
   }
 
   async jumpToStep(targetStep) {
     if (this.animationBusy || targetStep === this.currentStep) return;
     this.stopAuto();
     this.animationBusy = true;
+    this.view.hideMoveGuide();
     this.updateControlsState();
 
     this.view.buildCubeFromState(this.initialStickerState);
@@ -366,21 +445,26 @@ export class TwoByTwoPageController {
     }
 
     this.currentStep = targetStep;
+    this.syncPlaybackState(targetStep);
+    this.pageView.updateCubeNet(this.stickerState);
     this.pageView.updateCurrentStep(this.currentStep);
 
-    // Sync internal state
-    this.syncPlaybackState(targetStep);
-
     if (this.currentStep === 0) {
+      this.pageView.setAmbientState("idle");
       this.pageView.statusBar.setStatus("status.backToStart", {}, "success");
     } else if (this.currentStep >= this.solutionMoves.length) {
+      this.pageView.setAmbientState("solved");
+      this.view.celebrateSolved();
+      soundFX.playSolvedFanfare();
       this.pageView.statusBar.setStatus("status.solvedComplete", {}, "success");
     } else {
+      this.pageView.setAmbientState("idle");
       this.pageView.statusBar.setStatus("status.forwardStep", { current: this.currentStep, total: this.solutionMoves.length });
     }
 
     this.animationBusy = false;
     this.updateControlsState();
+    this.updateMoveGuide();
   }
 
   syncPlaybackState(step) {
@@ -407,9 +491,11 @@ export class TwoByTwoPageController {
     }
 
     this.animationBusy = true;
+    this.view.hideMoveGuide();
     this.updateControlsState();
 
     const move = this.solutionMoves[this.currentStep];
+    soundFX.playTurn();
     await this.view.animateMove(move, 290);
 
     const face = Math.floor(move / 3);
@@ -419,12 +505,16 @@ export class TwoByTwoPageController {
 
     this.stickerState = cubieToStickerState(this.playbackCP, this.playbackCO);
     this.view.buildCubeFromState(this.stickerState);
+    this.pageView.updateCubeNet(this.stickerState);
 
     this.currentStep += 1;
     this.pageView.updateCurrentStep(this.currentStep);
 
     if (this.currentStep >= this.solutionMoves.length) {
       this.pageView.statusBar.setStatus("status.solvedComplete", {}, "success");
+      this.pageView.setAmbientState("solved");
+      this.view?.celebrateSolved();
+      soundFX.playSolvedFanfare();
       this.stopAuto();
     } else {
       this.pageView.statusBar.setStatus("status.stepDescription", { current: this.currentStep, total: this.solutionMoves.length });
@@ -432,6 +522,7 @@ export class TwoByTwoPageController {
 
     this.animationBusy = false;
     this.updateControlsState();
+    this.updateMoveGuide();
   }
 
   async toggleAutoPlay() {
@@ -439,13 +530,13 @@ export class TwoByTwoPageController {
     if (!this.playing) {
       this.playing = true;
       this.updateControlsState();
-      
+
       while (this.playing && this.currentStep < this.solutionMoves.length) {
         await this.playOneStep();
         if (!this.playing) break;
         await wait(220);
       }
-      
+
       this.playing = false;
       this.updateControlsState();
       return;

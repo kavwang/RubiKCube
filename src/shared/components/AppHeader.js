@@ -1,6 +1,7 @@
 import { createElement } from '../utils/dom-helpers.js';
 import { ThemeToggle } from './ThemeToggle.js';
 import { LanguageSwitcher } from './LanguageSwitcher.js';
+import { SoundToggle } from './SoundToggle.js';
 import i18n from '../../i18n/i18n.js';
 
 export class AppHeader {
@@ -54,11 +55,14 @@ export class AppHeader {
     leftSide.appendChild(title);
     header.appendChild(leftSide);
 
-    // Right side: Settings (Lang + Theme)
+    // Right side: Settings (Sound + Lang + Theme)
     const rightSide = createElement('div', {
-      className: 'flex items-center gap-2 sm:gap-3 shrink-0'
+      className: 'flex items-center gap-1.5 sm:gap-2.5 shrink-0'
     });
 
+    if (this.options.showBackBtn) {
+      new SoundToggle(rightSide);
+    }
     new LanguageSwitcher(rightSide);
     new ThemeToggle(rightSide);
 
