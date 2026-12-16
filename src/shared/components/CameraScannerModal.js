@@ -11,6 +11,7 @@ import {
   classifyAll3x3Faces,
   classifyFaceSamples,
   countScannedColors,
+  getCornerCellsByFace,
   isSameFaceAsPrevious,
   validateScannedCube
 } from "../camera/CubeColorClassifier.js";
@@ -85,6 +86,7 @@ export class CameraScannerModal {
     this._waitingForFaceChange = false;
     this._lostContourStreak = 0;
     this._lastValidation = { ok: false, code: "INCOMPLETE", remainingFaces: 6 };
+    this._suspectCellsByFace = getCornerCellsByFace(this.size, []);
 
     this.sampleCanvas = this.doc.createElement("canvas");
     this.sampleCanvas.width = WORK_CANVAS_SIZE;
@@ -131,6 +133,7 @@ export class CameraScannerModal {
     this._waitingForFaceChange = false;
     this._lostContourStreak = 0;
     this._lastValidation = { ok: false, code: "INCOMPLETE", remainingFaces: 6 };
+    this._suspectCellsByFace = getCornerCellsByFace(this.size, []);
   }
 
   close() {
@@ -401,6 +404,7 @@ export class CameraScannerModal {
     }
 
     if (detectedColors) {
+      const suspectSet = this._suspectCellsByFace?.[this.activeFace];
       for (let row = 0; row < this.size; row += 1) {
         for (let col = 0; col < this.size; col += 1) {
           const idx = row * this.size + col;
@@ -408,12 +412,30 @@ export class CameraScannerModal {
           const hex = PALETTE_COLORS[face]?.hex || "#ffffff";
           const center = bilinear(pts, (col + 0.5) / this.size, (row + 0.5) / this.size);
 
+          if (suspectSet?.has(idx)) {
+            const p00 = bilinear(pts, (col + 0.08) / this.size, (row + 0.08) / this.size);
+            const p10 = bilinear(pts, (col + 0.92) / this.size, (row + 0.08) / this.size);
+            const p11 = bilinear(pts, (col + 0.92) / this.size, (row + 0.92) / this.size);
+            const p01 = bilinear(pts, (col + 0.08) / this.size, (row + 0.92) / this.size);
+            ctx.beginPath();
+            ctx.moveTo(p00.x, p00.y);
+            ctx.lineTo(p10.x, p10.y);
+            ctx.lineTo(p11.x, p11.y);
+            ctx.lineTo(p01.x, p01.y);
+            ctx.closePath();
+            ctx.fillStyle = "rgba(255, 115, 0, 0.28)";
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = "#fb923c";
+            ctx.stroke();
+          }
+
           ctx.beginPath();
           ctx.arc(center.x, center.y, 7, 0, Math.PI * 2);
           ctx.fillStyle = hex;
           ctx.fill();
-          ctx.lineWidth = 1.5;
-          ctx.strokeStyle = "rgba(0,0,0,0.65)";
+          ctx.lineWidth = suspectSet?.has(idx) ? 2.5 : 1.5;
+          ctx.strokeStyle = suspectSet?.has(idx) ? "#fb923c" : "rgba(0,0,0,0.65)";
           ctx.stroke();
         }
       }
@@ -824,32 +846,44 @@ export class CameraScannerModal {
           });
     }
 
+    // Run full physical cube reasonableness & solvability validation first so suspect corners highlight everywhere
+    const validation = validateScannedCube(this.size, this.faceColorsMap);
+    this._lastValidation = validation;
+    this._suspectCellsByFace = getCornerCellsByFace(this.size, validation.twistedCorners || []);
+
     for (const face of SCAN_FACE_ORDER) {
       const btn = this.faceTabBtns[face];
       const captured = Boolean(this.faceColorsMap[face]);
       const active = face === this.activeFace;
-      btn.textContent = captured ? `${face} ✓` : face;
+      const hasSuspect = this._suspectCellsByFace[face]?.size > 0;
+
+      btn.textContent = hasSuspect ? `${face} !` : captured ? `${face} ✓` : face;
+      btn.setAttribute("data-has-suspect", hasSuspect ? "true" : "false");
       btn.className = [
         "h-9 px-1 rounded-lg text-xs font-bold border transition-all flex items-center justify-center cursor-pointer touch-manipulation",
+        active && hasSuspect ? "bg-accent-blue text-white border-orange-400 ring-2 ring-orange-400/80" :
         active ? "bg-accent-blue text-white border-accent-blue" :
+        hasSuspect ? "bg-orange-500/25 text-orange-300 border-orange-400 animate-pulse" :
         captured ? "bg-green-500/20 text-green-300 border-green-500/40" :
         "bg-white/10 text-white/75 border-white/15"
       ].join(" ");
     }
 
     const activeColors = this.faceColorsMap[this.activeFace];
+    const activeSuspectSet = this._suspectCellsByFace[this.activeFace];
     this.previewCells.forEach((cellBtn, idx) => {
       const colorFace = activeColors?.[idx] || null;
+      const isSuspect = Boolean(activeSuspectSet?.has(idx));
       cellBtn.style.backgroundColor = colorFace ? PALETTE_COLORS[colorFace].hex : "#262626";
+      cellBtn.setAttribute("data-suspect", isSuspect ? "true" : "false");
+      cellBtn.className = isSuspect
+        ? "w-7 h-7 sm:w-8 sm:h-8 rounded border-2 border-orange-400 ring-2 ring-orange-400 shadow-[0_0_10px_rgba(251,146,60,0.9)] animate-pulse cursor-pointer transition-transform active:scale-95 touch-manipulation"
+        : "w-7 h-7 sm:w-8 sm:h-8 rounded border border-white/25 cursor-pointer transition-transform active:scale-95 touch-manipulation";
     });
 
     if (this.captureBtn) {
       this.captureBtn.textContent = activeColors ? i18n.t("camera.recapture") : i18n.t("camera.captureFace");
     }
-
-    // Run full physical cube reasonableness & solvability validation
-    const validation = validateScannedCube(this.size, this.faceColorsMap);
-    this._lastValidation = validation;
 
     if (this.validationBanner) {
       this.validationBanner.className = "px-3 py-2 rounded-xl border text-[11px] font-medium leading-snug";

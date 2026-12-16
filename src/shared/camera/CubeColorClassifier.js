@@ -38,6 +38,47 @@ const FACE_KEYS_2X2 = {
   B: ["UBR_B", "ULB_B", "DRB_B", "DBL_B"]
 };
 
+const CORNER_NAMES = ["URF", "UFL", "ULB", "UBR", "DFR", "DLF", "DBL", "DRB"];
+
+const CORNER_CELLS_2X2 = {
+  URF: [["U", 3], ["R", 0], ["F", 1]],
+  UFL: [["U", 2], ["F", 0], ["L", 1]],
+  ULB: [["U", 0], ["L", 0], ["B", 1]],
+  UBR: [["U", 1], ["B", 0], ["R", 1]],
+  DFR: [["D", 1], ["F", 3], ["R", 2]],
+  DLF: [["D", 0], ["L", 3], ["F", 2]],
+  DBL: [["D", 2], ["B", 3], ["L", 2]],
+  DRB: [["D", 3], ["R", 3], ["B", 2]]
+};
+
+const CORNER_CELLS_3X3 = {
+  URF: [["U", 8], ["R", 0], ["F", 2]],
+  UFL: [["U", 6], ["F", 0], ["L", 2]],
+  ULB: [["U", 0], ["L", 0], ["B", 2]],
+  UBR: [["U", 2], ["B", 0], ["R", 2]],
+  DFR: [["D", 2], ["F", 8], ["R", 6]],
+  DLF: [["D", 0], ["L", 8], ["F", 6]],
+  DBL: [["D", 6], ["B", 8], ["L", 6]],
+  DRB: [["D", 8], ["R", 8], ["B", 6]]
+};
+
+/**
+ * Map a list of suspect corner names (e.g. ["URF", "UFL"]) to Sets of cell indices per face.
+ * @returns {Record<string, Set<number>>}
+ */
+export function getCornerCellsByFace(size, cornerNames = []) {
+  const map = { U: new Set(), R: new Set(), F: new Set(), D: new Set(), L: new Set(), B: new Set() };
+  const lookup = size === 2 ? CORNER_CELLS_2X2 : CORNER_CELLS_3X3;
+  for (const name of cornerNames || []) {
+    const entries = lookup[name];
+    if (!entries) continue;
+    for (const [face, idx] of entries) {
+      map[face].add(idx);
+    }
+  }
+  return map;
+}
+
 let cached3x3Engine = null;
 function get3x3Engine() {
   if (!cached3x3Engine) {
@@ -456,11 +497,16 @@ export function validateScannedCube(size, faceColorsMap) {
   if (size === 2) {
     const decoded = decode2x2FromStickers(stickerState);
     if (!decoded.ok) {
+      let suspectCorners = decoded.twistedCorners || [];
+      if (suspectCorners.length === 0 && decoded.message) {
+        const cornerMatch = decoded.message.match(/角塊\s+([URFDLB]{3})/);
+        if (cornerMatch) suspectCorners = [cornerMatch[1]];
+      }
       return {
         ok: false,
         code: "INVALID_STATE",
         message: decoded.message,
-        twistedCorners: decoded.twistedCorners || []
+        twistedCorners: suspectCorners
       };
     }
     return { ok: true, code: "OK" };
@@ -472,7 +518,8 @@ export function validateScannedCube(size, faceColorsMap) {
     return {
       ok: false,
       code: "INVALID_STATE",
-      message: decoded.message
+      message: decoded.message,
+      twistedCorners: []
     };
   }
 
@@ -481,10 +528,18 @@ export function validateScannedCube(size, faceColorsMap) {
   try {
     cubie = facelets54ToCubieCube(faceletStr);
   } catch (err) {
+    const msg = err?.message || "Invalid piece";
+    let suspectCorners = [];
+    const posMatch = msg.match(/Invalid corner at position (\d+)/);
+    if (posMatch) {
+      const idx = Number(posMatch[1]);
+      if (CORNER_NAMES[idx]) suspectCorners = [CORNER_NAMES[idx]];
+    }
     return {
       ok: false,
       code: "INVALID_PIECE",
-      message: err?.message || "Invalid piece"
+      message: msg,
+      twistedCorners: suspectCorners
     };
   }
 

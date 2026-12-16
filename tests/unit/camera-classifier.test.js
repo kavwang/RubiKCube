@@ -9,6 +9,7 @@ import {
   classifyAll3x3Faces,
   classifyRgb,
   countScannedColors,
+  getCornerCellsByFace,
   isSameFaceAsPrevious,
   sampleGridFromImageData,
   validateScannedCube
@@ -214,4 +215,20 @@ test("validateScannedCube checks completeness, color counts, and physical solvab
   flippedEdge3x3.F[1] = "U";
   const flipRes = validateScannedCube(3, flippedEdge3x3);
   assert.equal(flipRes.ok, false);
+});
+
+test("getCornerCellsByFace maps twisted corner names to exact 2D face preview cells", () => {
+  const map2 = getCornerCellsByFace(2, ["URF"]);
+  assert.deepEqual([...map2.U], [3]);
+  assert.deepEqual([...map2.R], [0]);
+  assert.deepEqual([...map2.F], [1]);
+  assert.equal(map2.D.size, 0);
+
+  const map3 = getCornerCellsByFace(3, ["URF", "DBL"]);
+  assert.deepEqual([...map3.U], [8]);
+  assert.deepEqual([...map3.R], [0]);
+  assert.deepEqual([...map3.F], [2]);
+  assert.deepEqual([...map3.D], [6]);
+  assert.deepEqual([...map3.B], [8]);
+  assert.deepEqual([...map3.L], [6]);
 });
