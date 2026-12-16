@@ -1,4 +1,9 @@
-// Pure-JS color classification & face-to-sticker mapping for 2x2 and 3x3 cubes.
+// Pure-JS color classification, inter-face change detection,
+// face-to-sticker mapping, and full physical cube solvability validation.
+
+import { decodeCubeFromStickers as decode2x2FromStickers } from "../../two-by-two/domain/two-by-two-cube-state.js";
+import { createCubeEngine } from "../../three-by-three/domain/three-by-three-cube-engine.js";
+import { facelets54ToCubieCube, verifyCubieCube } from "../../three-by-three/domain/two-phase/facelet-parser.js";
 
 export const SCAN_FACE_ORDER = ["F", "R", "B", "L", "U", "D"];
 
@@ -33,6 +38,14 @@ const FACE_KEYS_2X2 = {
   B: ["UBR_B", "ULB_B", "DRB_B", "DBL_B"]
 };
 
+let cached3x3Engine = null;
+function get3x3Engine() {
+  if (!cached3x3Engine) {
+    cached3x3Engine = createCubeEngine();
+  }
+  return cached3x3Engine;
+}
+
 function linearizeChannel(c) {
   const s = c / 255;
   return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
@@ -63,19 +76,20 @@ export function rgbToLab(r, g, b) {
 /**
  * Perceptual color distance in LAB with reduced lightness weight to tolerate shadows & glare.
  */
-export function labDistanceSq(lab1, lab2, lightnessWeight = 0.35) {
+export function labDistanceSq(lab1, lab2, lightnessWeight = 0.38) {
   const dL = lab1[0] - lab2[0];
   const da = lab1[1] - lab2[1];
   const db = lab1[2] - lab2[2];
   return lightnessWeight * dL * dL + da * da + db * db;
 }
 
-const CANONICAL_FACE_LAB = Object.fromEntries(
+export const CANONICAL_FACE_LAB = Object.fromEntries(
   Object.entries(CANONICAL_FACE_RGB).map(([face, [r, g, b]]) => [face, rgbToLab(r, g, b)])
 );
 
 /**
  * Classify a single [r, g, b] sample against reference LAB map.
+ * Penalizes matching White (U) for dark shadow/black pixels so dark noise isn't misread as White.
  */
 export function classifyRgb(rgb, refLabMap = CANONICAL_FACE_LAB) {
   const lab = rgbToLab(rgb[0], rgb[1], rgb[2]);
@@ -83,7 +97,12 @@ export function classifyRgb(rgb, refLabMap = CANONICAL_FACE_LAB) {
   let bestDist = Infinity;
 
   for (const [face, refLab] of Object.entries(refLabMap)) {
-    const dist = labDistanceSq(lab, refLab);
+    const lWeight = face === "U" ? 0.58 : 0.38;
+    let dist = labDistanceSq(lab, refLab, lWeight);
+    // Strong penalty if a very dark sample tries to match White
+    if (face === "U" && lab[0] < 52) {
+      dist += (52 - lab[0]) * (52 - lab[0]) * 1.4;
+    }
     if (dist < bestDist) {
       bestDist = dist;
       bestFace = face;
@@ -154,10 +173,31 @@ export function sampleGridFromImageData(imageData, gridSize) {
 
 /**
  * Build calibrated LAB references from 3x3 center stickers (index 4 of each face).
- * Falls back to canonical LAB for any face not yet scanned.
+ * If U (White) center is scanned, applies its lighting shift to any uncalibrated canonical faces too.
  */
-export function buildCenterCalibratedRefs(faceRgbMap) {
+export function buildCenterCalibratedRefs(faceRgbMap = {}) {
   const refs = { ...CANONICAL_FACE_LAB };
+
+  // Estimate lighting tint from scanned White center if available
+  const uSamples = faceRgbMap.U;
+  if (uSamples && uSamples.length === 9) {
+    const [wr, wg, wb] = uSamples[4];
+    if (Math.min(wr, wg, wb) > 70) {
+      const scaleR = wr / CANONICAL_FACE_RGB.U[0];
+      const scaleG = wg / CANONICAL_FACE_RGB.U[1];
+      const scaleB = wb / CANONICAL_FACE_RGB.U[2];
+      for (const face of SCAN_FACE_ORDER) {
+        const [cr, cg, cb] = CANONICAL_FACE_RGB[face];
+        refs[face] = rgbToLab(
+          Math.min(255, Math.round(cr * scaleR)),
+          Math.min(255, Math.round(cg * scaleG)),
+          Math.min(255, Math.round(cb * scaleB))
+        );
+      }
+    }
+  }
+
+  // Override with exact measured center LABs for every scanned face
   for (const face of SCAN_FACE_ORDER) {
     const samples = faceRgbMap[face];
     if (samples && samples.length === 9) {
@@ -195,17 +235,16 @@ export function classifyAll3x3Faces(faceRgbMap) {
 }
 
 /**
- * Re-classify all scanned 2x2 faces using adaptive white-balance estimation + canonical LAB.
- * Since 2x2 lacks center pieces, estimates illumination gain from the brightest neutral-chroma tile.
+ * Re-classify all scanned 2x2 faces using adaptive white-balance estimation + anchored centroid refinement.
  */
 export function classifyAll2x2Faces(faceRgbMap) {
-  const allSamples = Object.values(faceRgbMap).flat().filter(Boolean);
+  const entries = Object.entries(faceRgbMap).filter(([, s]) => Boolean(s));
+  const allSamples = entries.flatMap(([, s]) => s);
   let gainR = 1;
   let gainG = 1;
   let gainB = 1;
 
   if (allSamples.length > 0) {
-    // Pick the brightest low-saturation candidate as estimated white reference
     let bestWhite = null;
     let bestScore = -Infinity;
     for (const [r, g, b] of allSamples) {
@@ -227,18 +266,114 @@ export function classifyAll2x2Faces(faceRgbMap) {
     }
   }
 
-  const result = {};
-  for (const [face, samples] of Object.entries(faceRgbMap)) {
-    if (!samples) continue;
-    result[face] = samples.map(([r, g, b]) =>
-      classifyRgb([
-        Math.min(255, Math.round(r * gainR)),
-        Math.min(255, Math.round(g * gainG)),
-        Math.min(255, Math.round(b * gainB))
-      ])
-    );
+  const balancedByFace = {};
+  for (const [face, samples] of entries) {
+    balancedByFace[face] = samples.map(([r, g, b]) => [
+      Math.min(255, Math.round(r * gainR)),
+      Math.min(255, Math.round(g * gainG)),
+      Math.min(255, Math.round(b * gainB))
+    ]);
   }
+
+  // Initial pass against canonical LAB
+  let refs = { ...CANONICAL_FACE_LAB };
+  let result = {};
+  for (const [face, samples] of Object.entries(balancedByFace)) {
+    result[face] = samples.map((rgb) => classifyRgb(rgb, refs));
+  }
+
+  // When all 6 faces (24 stickers) are scanned, run 2 iterations of anchored centroid refinement
+  if (entries.length === 6) {
+    for (let iter = 0; iter < 2; iter += 1) {
+      const sums = {};
+      const counts = {};
+      for (const f of SCAN_FACE_ORDER) {
+        sums[f] = [0, 0, 0];
+        counts[f] = 0;
+      }
+      for (const [face, samples] of Object.entries(balancedByFace)) {
+        const labels = result[face];
+        for (let i = 0; i < samples.length; i += 1) {
+          const lbl = labels[i];
+          const lab = rgbToLab(samples[i][0], samples[i][1], samples[i][2]);
+          sums[lbl][0] += lab[0];
+          sums[lbl][1] += lab[1];
+          sums[lbl][2] += lab[2];
+          counts[lbl] += 1;
+        }
+      }
+      const nextRefs = {};
+      for (const f of SCAN_FACE_ORDER) {
+        if (counts[f] >= 2) {
+          const c = CANONICAL_FACE_LAB[f];
+          nextRefs[f] = [
+            0.5 * c[0] + 0.5 * (sums[f][0] / counts[f]),
+            0.5 * c[1] + 0.5 * (sums[f][1] / counts[f]),
+            0.5 * c[2] + 0.5 * (sums[f][2] / counts[f])
+          ];
+        } else {
+          nextRefs[f] = CANONICAL_FACE_LAB[f];
+        }
+      }
+      refs = nextRefs;
+      for (const [face, samples] of Object.entries(balancedByFace)) {
+        result[face] = samples.map((rgb) => classifyRgb(rgb, refs));
+      }
+    }
+  }
+
   return result;
+}
+
+/**
+ * Compute mean perceptual LAB distance between two face RGB sample arrays.
+ */
+export function computeFaceRgbDelta(rgbA, rgbB) {
+  if (!rgbA || !rgbB || rgbA.length !== rgbB.length || rgbA.length === 0) {
+    return Infinity;
+  }
+  let sum = 0;
+  for (let i = 0; i < rgbA.length; i += 1) {
+    const labA = rgbToLab(rgbA[i][0], rgbA[i][1], rgbA[i][2]);
+    const labB = rgbToLab(rgbB[i][0], rgbB[i][1], rgbB[i][2]);
+    sum += Math.sqrt(labDistanceSq(labA, labB, 0.5));
+  }
+  return sum / rgbA.length;
+}
+
+/**
+ * Returns true if the live face RGB samples are visually indistinguishable from the previously captured face.
+ * Prevents auto-capture from racing through all 6 faces while holding the same face still.
+ */
+export function isSameFaceAsPrevious(liveRgb, prevRgb) {
+  if (!liveRgb || !prevRgb || liveRgb.length !== prevRgb.length) return false;
+  const meanDelta = computeFaceRgbDelta(liveRgb, prevRgb);
+  if (meanDelta < 16) return true;
+
+  let changedCells = 0;
+  for (let i = 0; i < liveRgb.length; i += 1) {
+    const labA = rgbToLab(liveRgb[i][0], liveRgb[i][1], liveRgb[i][2]);
+    const labB = rgbToLab(prevRgb[i][0], prevRgb[i][1], prevRgb[i][2]);
+    if (Math.sqrt(labDistanceSq(labA, labB, 0.5)) >= 20) {
+      changedCells += 1;
+    }
+  }
+  return changedCells < 2 && meanDelta < 22;
+}
+
+/**
+ * For 3x3 scanning, verify that the detected center sticker (index 4) actually matches targetFace.
+ */
+export function check3x3CenterMatch(liveRgb, targetFace, faceRgbMap = {}) {
+  if (!liveRgb || liveRgb.length !== 9) {
+    return { matches: false, detectedCenter: null };
+  }
+  const refs = buildCenterCalibratedRefs(faceRgbMap);
+  const detectedCenter = classifyRgb(liveRgb[4], refs);
+  return {
+    matches: detectedCenter === targetFace,
+    detectedCenter
+  };
 }
 
 /**
@@ -298,6 +433,72 @@ export function buildStickerStateFromFaces(size, faceColorsMap) {
   }
 
   return state;
+}
+
+/**
+ * Validate whether the scanned 6 faces form a physically legal, solvable 2x2 or 3x3 Rubik's cube.
+ * Checks completeness, exact color counts, piece uniqueness, corner twist, edge flip, and parity.
+ */
+export function validateScannedCube(size, faceColorsMap) {
+  const scannedFaces = SCAN_FACE_ORDER.filter((f) => Boolean(faceColorsMap[f])).length;
+  if (scannedFaces < 6) {
+    return {
+      ok: false,
+      code: "INCOMPLETE",
+      scannedFaces,
+      remainingFaces: 6 - scannedFaces,
+      message: `尚缺 ${6 - scannedFaces} 面未掃描`
+    };
+  }
+
+  const stickerState = buildStickerStateFromFaces(size, faceColorsMap);
+
+  if (size === 2) {
+    const decoded = decode2x2FromStickers(stickerState);
+    if (!decoded.ok) {
+      return {
+        ok: false,
+        code: "INVALID_STATE",
+        message: decoded.message,
+        twistedCorners: decoded.twistedCorners || []
+      };
+    }
+    return { ok: true, code: "OK" };
+  }
+
+  const engine = get3x3Engine();
+  const decoded = engine.decodeCubeFromStickers(stickerState);
+  if (!decoded.ok) {
+    return {
+      ok: false,
+      code: "INVALID_STATE",
+      message: decoded.message
+    };
+  }
+
+  const faceletStr = decoded.state.join("");
+  let cubie;
+  try {
+    cubie = facelets54ToCubieCube(faceletStr);
+  } catch (err) {
+    return {
+      ok: false,
+      code: "INVALID_PIECE",
+      message: err?.message || "Invalid piece"
+    };
+  }
+
+  const verified = verifyCubieCube(cubie);
+  if (!verified.valid) {
+    return {
+      ok: false,
+      code: "UNSOLVABLE",
+      message: verified.error,
+      twistedCorners: verified.twistedCorners || []
+    };
+  }
+
+  return { ok: true, code: "OK" };
 }
 
 /**

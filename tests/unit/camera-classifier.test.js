@@ -4,11 +4,14 @@ import test from "node:test";
 import {
   CANONICAL_FACE_RGB,
   buildStickerStateFromFaces,
+  check3x3CenterMatch,
   classifyAll2x2Faces,
   classifyAll3x3Faces,
   classifyRgb,
   countScannedColors,
-  sampleGridFromImageData
+  isSameFaceAsPrevious,
+  sampleGridFromImageData,
+  validateScannedCube
 } from "../../src/shared/camera/CubeColorClassifier.js";
 import { decodeCubeFromStickers, makeSolvedStickerState } from "../../src/two-by-two/domain/two-by-two-cube-state.js";
 import { createCubeEngine } from "../../src/three-by-three/domain/three-by-three-cube-engine.js";
@@ -136,4 +139,79 @@ test("classifyAll2x2Faces classifies balanced white-shifted 2x2 faces", () => {
   };
   const classified = classifyAll2x2Faces(faceRgbMap);
   assert.deepEqual(classified.U, ["U", "U", "U", "U"]);
+});
+
+test("isSameFaceAsPrevious blocks duplicate capture of an unchanged face", () => {
+  const faceF = Array(9).fill(CANONICAL_FACE_RGB.F);
+  const slightlyJitteredF = faceF.map(([r, g, b]) => [r + 4, g - 3, b + 2]);
+  const faceR = Array(9).fill(CANONICAL_FACE_RGB.R);
+
+  assert.equal(isSameFaceAsPrevious(slightlyJitteredF, faceF), true);
+  assert.equal(isSameFaceAsPrevious(faceR, faceF), false);
+});
+
+test("check3x3CenterMatch detects wrong face center before auto-capture", () => {
+  const greenCenterFace = Array(9).fill(CANONICAL_FACE_RGB.F);
+  const mismatch = check3x3CenterMatch(greenCenterFace, "R");
+  assert.equal(mismatch.matches, false);
+  assert.equal(mismatch.detectedCenter, "F");
+
+  const match = check3x3CenterMatch(greenCenterFace, "F");
+  assert.equal(match.matches, true);
+  assert.equal(match.detectedCenter, "F");
+});
+
+test("validateScannedCube checks completeness, color counts, and physical solvability", () => {
+  // Incomplete scan (< 6 faces)
+  const incomplete = validateScannedCube(2, { F: ["F", "F", "F", "F"] });
+  assert.equal(incomplete.ok, false);
+  assert.equal(incomplete.code, "INCOMPLETE");
+
+  // Valid solved 2x2
+  const valid2x2 = {
+    U: ["U", "U", "U", "U"],
+    R: ["R", "R", "R", "R"],
+    F: ["F", "F", "F", "F"],
+    D: ["D", "D", "D", "D"],
+    L: ["L", "L", "L", "L"],
+    B: ["B", "B", "B", "B"]
+  };
+  assert.equal(validateScannedCube(2, valid2x2).ok, true);
+
+  // Invalid 2x2: all green (bad counts)
+  const allGreen2x2 = {
+    U: ["F", "F", "F", "F"],
+    R: ["F", "F", "F", "F"],
+    F: ["F", "F", "F", "F"],
+    D: ["F", "F", "F", "F"],
+    L: ["F", "F", "F", "F"],
+    B: ["F", "F", "F", "F"]
+  };
+  assert.equal(validateScannedCube(2, allGreen2x2).ok, false);
+
+  // Invalid 2x2: single twisted corner (URF twisted CW: U->R, R->F, F->U)
+  const twisted2x2 = structuredClone(valid2x2);
+  twisted2x2.U[3] = "R";
+  twisted2x2.R[0] = "F";
+  twisted2x2.F[1] = "U";
+  const twistRes = validateScannedCube(2, twisted2x2);
+  assert.equal(twistRes.ok, false);
+
+  // Valid solved 3x3
+  const valid3x3 = {
+    U: Array(9).fill("U"),
+    R: Array(9).fill("R"),
+    F: Array(9).fill("F"),
+    D: Array(9).fill("D"),
+    L: Array(9).fill("L"),
+    B: Array(9).fill("B")
+  };
+  assert.equal(validateScannedCube(3, valid3x3).ok, true);
+
+  // Invalid 3x3: single flipped edge (UF edge swapped: U7=F, F1=U)
+  const flippedEdge3x3 = structuredClone(valid3x3);
+  flippedEdge3x3.U[7] = "F";
+  flippedEdge3x3.F[1] = "U";
+  const flipRes = validateScannedCube(3, flippedEdge3x3);
+  assert.equal(flipRes.ok, false);
 });

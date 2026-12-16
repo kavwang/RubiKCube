@@ -91,11 +91,9 @@ test.describe('Camera Scanner Modal (Fake MediaStream with Contour)', () => {
 
     const captureBtn = dialog.locator('button:has-text("擷取此面"), button:has-text("重拍此面")');
 
-    // Disable auto capture so test deterministically steps through the 6 face colors
+    // Auto capture defaults to OFF so it does not falsely race through all 6 faces
     const autoCheckbox = dialog.locator('input[type="checkbox"]');
-    if (await autoCheckbox.isChecked()) {
-      await autoCheckbox.uncheck();
-    }
+    await expect(autoCheckbox).not.toBeChecked();
 
     // Contour detector should enable capture button once cube outline is found
     await expect(captureBtn).toBeEnabled({ timeout: 5000 });
@@ -112,6 +110,7 @@ test.describe('Camera Scanner Modal (Fake MediaStream with Contour)', () => {
     }
 
     await expect(dialog).toContainText('已掃描 6 / 6 面');
+    await expect(dialog.locator('#scanValidationBanner')).toContainText(/合理性檢查通過|Verified/);
 
     const applyBtn = dialog.locator('button:has-text("套用到方塊")');
     await expect(applyBtn).toBeEnabled();
@@ -119,6 +118,40 @@ test.describe('Camera Scanner Modal (Fake MediaStream with Contour)', () => {
 
     await expect(dialog).toBeHidden();
     await expect(page.locator('.statusBar p')).toContainText(/已套用相機掃描結果|Applied camera scan/);
+  });
+
+  test('should reject invalid 6-face scan and prevent applying unsolvable cube', async ({ page }) => {
+    await page.goto('/two-by-two.html');
+
+    const isMobile = test.info().project.name.includes('mobile');
+    if (isMobile) {
+      const toggleBtn = page.locator('#togglePanelBtn');
+      const text = await toggleBtn.innerText();
+      if (text.includes('展開') || text.includes('Expand')) {
+        await toggleBtn.click();
+      }
+    }
+
+    await page.locator('button:has([data-i18n="camera.scanBtn"])').click();
+    const dialog = page.locator('div[role="dialog"]');
+    await expect(dialog).toBeVisible();
+
+    await page.waitForFunction(() => {
+      const v = document.querySelector('div[role="dialog"] video');
+      return v && v.videoWidth > 0 && v.readyState >= 2;
+    });
+
+    const captureBtn = dialog.locator('button:has-text("擷取此面"), button:has-text("重拍此面")');
+    await expect(captureBtn).toBeEnabled({ timeout: 5000 });
+
+    // Capture the exact same green color for all 6 faces (physically impossible cube)
+    for (let i = 0; i < 6; i += 1) {
+      await captureBtn.click();
+    }
+
+    await expect(dialog).toContainText('已掃描 6 / 6 面');
+    await expect(dialog.locator('#scanValidationBanner')).toContainText(/狀態不合理|Invalid cube/);
+    await expect(dialog.locator('button:has-text("套用到方塊")')).toBeDisabled();
   });
 
   test('3x3 camera scan button should be immediately visible in viewport without scrolling', async ({ page }) => {

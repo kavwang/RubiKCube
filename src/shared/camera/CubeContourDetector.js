@@ -1,14 +1,17 @@
 // Pure-JS Rubik's Cube face contour & grid detector (zero external CV dependencies).
 // Detects the outer quadrilateral [TL, TR, BR, BL] of a 2x2 or 3x3 cube face
-// from RGBA ImageData, then samples warped N x N sticker centers inside the quad.
+// from RGBA ImageData using color-aware Sobel gradients, grid-seam symmetry,
+// and per-cell color uniformity to reject non-cube backgrounds.
 
 const WORK_SIZE = 180;
 
-function downsampleGrayAndEdges(imageData, workSize = WORK_SIZE) {
+function downsampleAndComputeColorEdges(imageData, workSize = WORK_SIZE) {
   const { width, height, data } = imageData;
   const total = workSize * workSize;
-  const gray = new Float32Array(total);
   const rgb = new Uint8Array(total * 3);
+  const rCh = new Float32Array(total);
+  const gCh = new Float32Array(total);
+  const bCh = new Float32Array(total);
 
   const scaleX = width / workSize;
   const scaleY = height / workSize;
@@ -26,48 +29,68 @@ function downsampleGrayAndEdges(imageData, workSize = WORK_SIZE) {
       rgb[dstIdx * 3] = r;
       rgb[dstIdx * 3 + 1] = g;
       rgb[dstIdx * 3 + 2] = b;
-      gray[dstIdx] = 0.299 * r + 0.587 * g + 0.114 * b;
+      rCh[dstIdx] = r;
+      gCh[dstIdx] = g;
+      bCh[dstIdx] = b;
     }
   }
 
-  // 3x3 box blur to suppress camera sensor noise
-  const smooth = new Float32Array(total);
+  // 3x3 box blur per RGB channel to suppress camera sensor noise
+  const rSm = new Float32Array(total);
+  const gSm = new Float32Array(total);
+  const bSm = new Float32Array(total);
   for (let y = 0; y < workSize; y += 1) {
+    const y0 = Math.max(0, y - 1);
+    const y1 = Math.min(workSize - 1, y + 1);
     for (let x = 0; x < workSize; x += 1) {
-      let sum = 0;
-      let count = 0;
-      for (let dy = -1; dy <= 1; dy += 1) {
-        const ny = y + dy;
-        if (ny < 0 || ny >= workSize) continue;
-        for (let dx = -1; dx <= 1; dx += 1) {
-          const nx = x + dx;
-          if (nx < 0 || nx >= workSize) continue;
-          sum += gray[ny * workSize + nx];
-          count += 1;
+      const x0 = Math.max(0, x - 1);
+      const x1 = Math.min(workSize - 1, x + 1);
+      let sr = 0;
+      let sg = 0;
+      let sb = 0;
+      let cnt = 0;
+      for (let ny = y0; ny <= y1; ny += 1) {
+        const nyOff = ny * workSize;
+        for (let nx = x0; nx <= x1; nx += 1) {
+          const k = nyOff + nx;
+          sr += rCh[k];
+          sg += gCh[k];
+          sb += bCh[k];
+          cnt += 1;
         }
       }
-      smooth[y * workSize + x] = sum / count;
+      const idx = y * workSize + x;
+      rSm[idx] = sr / cnt;
+      gSm[idx] = sg / cnt;
+      bSm[idx] = sb / cnt;
     }
   }
 
-  // Sobel gradient magnitude
+  // Color-aware Sobel gradient magnitude (detects both black frames & stickerless color seams)
   const grad = new Float32Array(total);
   let gradSum = 0;
   let gradSqSum = 0;
+
+  const sobelAt = (ch, y, x) => {
+    const r0 = (y - 1) * workSize;
+    const r1 = y * workSize;
+    const r2 = (y + 1) * workSize;
+    const gx =
+      -ch[r0 + x - 1] + ch[r0 + x + 1] -
+      2 * ch[r1 + x - 1] + 2 * ch[r1 + x + 1] -
+      ch[r2 + x - 1] + ch[r2 + x + 1];
+    const gy =
+      -ch[r0 + x - 1] - 2 * ch[r0 + x] - ch[r0 + x + 1] +
+      ch[r2 + x - 1] + 2 * ch[r2 + x] + ch[r2 + x + 1];
+    return Math.hypot(gx, gy) * 0.35;
+  };
+
   for (let y = 1; y < workSize - 1; y += 1) {
     for (let x = 1; x < workSize - 1; x += 1) {
-      const tl = smooth[(y - 1) * workSize + (x - 1)];
-      const tc = smooth[(y - 1) * workSize + x];
-      const tr = smooth[(y - 1) * workSize + (x + 1)];
-      const ml = smooth[y * workSize + (x - 1)];
-      const mr = smooth[y * workSize + (x + 1)];
-      const bl = smooth[(y + 1) * workSize + (x - 1)];
-      const bc = smooth[(y + 1) * workSize + x];
-      const br = smooth[(y + 1) * workSize + (x + 1)];
-
-      const gx = -tl + tr - 2 * ml + 2 * mr - bl + br;
-      const gy = -tl - 2 * tc - tr + bl + 2 * bc + br;
-      const mag = Math.min(255, Math.hypot(gx, gy) * 0.35);
+      const mR = sobelAt(rSm, y, x);
+      const mG = sobelAt(gSm, y, x);
+      const mB = sobelAt(bSm, y, x);
+      const mag = Math.min(255, Math.max(mR, mG, mB));
       grad[y * workSize + x] = mag;
       gradSum += mag;
       gradSqSum += mag * mag;
@@ -76,14 +99,14 @@ function downsampleGrayAndEdges(imageData, workSize = WORK_SIZE) {
 
   const mean = gradSum / total;
   const std = Math.sqrt(Math.max(0, gradSqSum / total - mean * mean));
-  const edgeThreshold = Math.max(14, Math.min(60, mean + 0.85 * std));
+  const edgeThreshold = Math.max(16, Math.min(64, mean + 0.9 * std));
 
   const edges = new Uint8Array(total);
   for (let i = 0; i < total; i += 1) {
     if (grad[i] >= edgeThreshold) edges[i] = 1;
   }
 
-  return { gray, rgb, grad, edges, edgeThreshold, size: workSize };
+  return { rgb, grad, edges, edgeThreshold, size: workSize };
 }
 
 function dilateBinary(mask, size) {
@@ -185,7 +208,6 @@ function findEdgeLatticeCandidates(edges, size) {
           borderTouches += 1;
         }
 
-        // Check if on boundary of dilated component
         const isEdge =
           !dilated[idx - 1] || !dilated[idx + 1] || !dilated[idx - size] || !dilated[idx + size];
         if (isEdge) {
@@ -215,9 +237,9 @@ function findEdgeLatticeCandidates(edges, size) {
         bh >= size * 0.25 &&
         bw <= size * 0.96 &&
         bh <= size * 0.96 &&
-        aspect >= 0.65 &&
-        aspect <= 1.5 &&
-        borderTouches < tail * 0.12 &&
+        aspect >= 0.68 &&
+        aspect <= 1.46 &&
+        borderTouches < tail * 0.1 &&
         boundaryPts.length >= 16
       ) {
         candidates.push({
@@ -292,7 +314,7 @@ function findStickerClusterCandidates(edges, size, gridSize) {
       const aspect = bw / Math.max(1, bh);
       const fill = tail / (bw * bh);
 
-      if (aspect >= 0.55 && aspect <= 1.8 && fill >= 0.52) {
+      if (aspect >= 0.58 && aspect <= 1.72 && fill >= 0.55) {
         tiles.push({
           cx: sumX / tail,
           cy: sumY / tail,
@@ -308,10 +330,9 @@ function findStickerClusterCandidates(edges, size, gridSize) {
     }
   }
 
-  const minClusterTiles = gridSize === 2 ? 3 : 4;
+  const minClusterTiles = gridSize === 2 ? 3 : 5;
   if (tiles.length < minClusterTiles) return [];
 
-  // Cluster tiles with mutually consistent tile scale and grid spacing
   let bestCluster = null;
   let bestScore = -1;
 
@@ -320,14 +341,13 @@ function findStickerClusterCandidates(edges, size, gridSize) {
     const maxDist = seed.tileSpan * (gridSize + 0.85);
     const cluster = tiles.filter((t) => {
       const spanRatio = t.tileSpan / seed.tileSpan;
-      if (spanRatio < 0.62 || spanRatio > 1.6) return false;
+      if (spanRatio < 0.65 || spanRatio > 1.55) return false;
       return Math.hypot(t.cx - seed.cx, t.cy - seed.cy) <= maxDist;
     });
 
     if (cluster.length >= minClusterTiles) {
-      // Favor clusters close to N*N tiles and near center
       const centerDist = Math.hypot(seed.cx - size / 2, seed.cy - size / 2) / size;
-      const score = cluster.length - centerDist * 2;
+      const score = Math.min(cluster.length, gridSize * gridSize) - centerDist * 2;
       if (score > bestScore) {
         bestScore = score;
         bestCluster = cluster;
@@ -377,12 +397,11 @@ function quadArea(corners) {
   );
 }
 
-function scoreQuadCandidate(quad, grad, size, gridSize) {
+function scoreQuadCandidate(quad, grad, rgb, size, gridSize) {
   const [tl, tr, br, bl] = quad;
 
-  // Bounds check (allow tiny clamp margin)
   for (const p of quad) {
-    if (p.x < -size * 0.05 || p.x > size * 1.05 || p.y < -size * 0.05 || p.y > size * 1.05) {
+    if (p.x < -size * 0.04 || p.x > size * 1.04 || p.y < -size * 0.04 || p.y > size * 1.04) {
       return -1;
     }
   }
@@ -393,15 +412,15 @@ function scoreQuadCandidate(quad, grad, size, gridSize) {
   const sLeft = dist(bl, tl);
   const minSide = Math.min(sTop, sRight, sBottom, sLeft);
   const maxSide = Math.max(sTop, sRight, sBottom, sLeft);
-  if (minSide < size * 0.22 || maxSide > size * 0.96) return -1;
-  if (minSide / maxSide < 0.65) return -1;
+  if (minSide < size * 0.24 || maxSide > size * 0.95) return -1;
+  if (minSide / maxSide < 0.68) return -1;
 
   const d1 = dist(tl, br);
   const d2 = dist(tr, bl);
-  if (Math.min(d1, d2) / Math.max(d1, d2) < 0.7) return -1;
+  if (Math.min(d1, d2) / Math.max(d1, d2) < 0.72) return -1;
 
   const areaFrac = quadArea(quad) / (size * size);
-  if (areaFrac < 0.06 || areaFrac > 0.88) return -1;
+  if (areaFrac < 0.07 || areaFrac > 0.86) return -1;
 
   const sampleGradAt = (x, y) => {
     const ix = Math.max(0, Math.min(size - 1, Math.round(x)));
@@ -409,7 +428,19 @@ function scoreQuadCandidate(quad, grad, size, gridSize) {
     return grad[iy * size + ix];
   };
 
-  // Sample outer 4 edges + (gridSize - 1) internal horizontal & vertical grid lines
+  // Take local max gradient across a small 5px window so thick black plastic seams (e.g. 2x2) still register strongly
+  const sampleSeamGradAt = (x, y) => {
+    let best = 0;
+    for (let dy = -2; dy <= 2; dy += 1) {
+      for (let dx = -2; dx <= 2; dx += 1) {
+        const g = sampleGradAt(x + dx, y + dy);
+        if (g > best) best = g;
+      }
+    }
+    return best;
+  };
+
+  // Sample outer 4 edges
   let borderGradSum = 0;
   let borderSamples = 0;
   for (let i = 1; i < 16; i += 1) {
@@ -421,51 +452,106 @@ function scoreQuadCandidate(quad, grad, size, gridSize) {
       bilinearPoint(quad, 1, t)
     ];
     for (const pt of edgesPts) {
-      borderGradSum += sampleGradAt(pt.x, pt.y);
+      borderGradSum += sampleSeamGradAt(pt.x, pt.y);
       borderSamples += 1;
     }
   }
   const borderAvg = borderGradSum / borderSamples;
 
-  let gridGradSum = 0;
-  let gridSamples = 0;
+  // Sample internal horizontal & vertical grid lines separately so stripes/bars are rejected
+  let hGridSum = 0;
+  let vGridSum = 0;
+  let lineSamples = 0;
   for (let k = 1; k < gridSize; k += 1) {
     const f = k / gridSize;
     for (let i = 1; i < 16; i += 1) {
       const t = i / 16;
       const pH = bilinearPoint(quad, t, f);
       const pV = bilinearPoint(quad, f, t);
-      gridGradSum += sampleGradAt(pH.x, pH.y) + sampleGradAt(pV.x, pV.y);
-      gridSamples += 2;
+      hGridSum += sampleSeamGradAt(pH.x, pH.y);
+      vGridSum += sampleSeamGradAt(pV.x, pV.y);
+      lineSamples += 1;
     }
   }
-  const gridAvg = gridSamples > 0 ? gridGradSum / gridSamples : 0;
+  const hGridAvg = lineSamples > 0 ? hGridSum / lineSamples : 0;
+  const vGridAvg = lineSamples > 0 ? vGridSum / lineSamples : 0;
+  const gridAvg = (hGridAvg + vGridAvg) * 0.5;
 
-  // Sample sticker interiors (should be flat / low gradient)
+  // Sample sticker interiors: low gradient, high color uniformity, not mostly pitch-dark
   let interiorGradSum = 0;
   let interiorSamples = 0;
+  let totalCellStd = 0;
+  let maxCellStd = 0;
+  let darkCells = 0;
+  const totalCells = gridSize * gridSize;
+
   for (let row = 0; row < gridSize; row += 1) {
     for (let col = 0; col < gridSize; col += 1) {
-      for (const du of [0.38, 0.5, 0.62]) {
-        for (const dv of [0.38, 0.5, 0.62]) {
+      let sr = 0;
+      let sg = 0;
+      let sb = 0;
+      const cellPixels = [];
+      for (const du of [0.36, 0.5, 0.64]) {
+        for (const dv of [0.36, 0.5, 0.64]) {
           const u = (col + du) / gridSize;
           const v = (row + dv) / gridSize;
           const pt = bilinearPoint(quad, u, v);
-          interiorGradSum += sampleGradAt(pt.x, pt.y);
+          const ix = Math.max(0, Math.min(size - 1, Math.round(pt.x)));
+          const iy = Math.max(0, Math.min(size - 1, Math.round(pt.y)));
+          const pIdx = iy * size + ix;
+          interiorGradSum += grad[pIdx];
           interiorSamples += 1;
+          const r = rgb[pIdx * 3];
+          const g = rgb[pIdx * 3 + 1];
+          const b = rgb[pIdx * 3 + 2];
+          sr += r;
+          sg += g;
+          sb += b;
+          cellPixels.push([r, g, b]);
         }
       }
+
+      const n = cellPixels.length;
+      const mr = sr / n;
+      const mg = sg / n;
+      const mb = sb / n;
+
+      if (Math.max(mr, mg, mb) < 55) {
+        darkCells += 1;
+      }
+
+      let varSum = 0;
+      for (let i = 0; i < n; i += 1) {
+        const dr = cellPixels[i][0] - mr;
+        const dg = cellPixels[i][1] - mg;
+        const db = cellPixels[i][2] - mb;
+        varSum += (dr * dr + dg * dg + db * db) / 3;
+      }
+      const cellStd = Math.sqrt(varSum / n);
+      totalCellStd += cellStd;
+      if (cellStd > maxCellStd) maxCellStd = cellStd;
     }
   }
-  const interiorAvg = interiorGradSum / interiorSamples;
 
-  // Real cube faces have strong edges/seams at borders & internal grid lines and flat cell interiors
-  const contrast = (0.55 * gridAvg + 0.45 * borderAvg) - interiorAvg * 1.15;
-  if (contrast < 6) return -1;
+  const interiorAvg = interiorGradSum / interiorSamples;
+  const avgCellStd = totalCellStd / totalCells;
+
+  // Reject dark non-cube objects & noisy textured surfaces
+  if (darkCells > totalCells * 0.5) return -1;
+  if (avgCellStd > 26 || maxCellStd > 44) return -1;
+
+  // Both horizontal and vertical internal grid seams must be stronger than cell interiors
+  if (Math.min(hGridAvg, vGridAvg) < interiorAvg + 4.5) return -1;
+
+  const seamAvg = 0.55 * gridAvg + 0.45 * borderAvg;
+  const contrast = seamAvg - interiorAvg * 1.2;
+  if (contrast < 11) return -1;
+  if (seamAvg / Math.max(4, interiorAvg) < 1.55) return -1;
 
   const squareness = minSide / maxSide;
   const diagBalance = Math.min(d1, d2) / Math.max(d1, d2);
-  return contrast * squareness * diagBalance;
+  const uniformityBonus = Math.max(0.55, 1 - avgCellStd / 55);
+  return contrast * squareness * diagBalance * uniformityBonus;
 }
 
 /**
@@ -473,7 +559,7 @@ function scoreQuadCandidate(quad, grad, size, gridSize) {
  * Returns normalized corners in [0..1] range: [TL, TR, BR, BL].
  */
 export function detectCubeContour(imageData, gridSize = 3) {
-  const { grad, edges, size } = downsampleGrayAndEdges(imageData, WORK_SIZE);
+  const { rgb, grad, edges, size } = downsampleAndComputeColorEdges(imageData, WORK_SIZE);
 
   const candidates = [
     ...findStickerClusterCandidates(edges, size, gridSize),
@@ -484,7 +570,7 @@ export function detectCubeContour(imageData, gridSize = 3) {
   let bestScore = -1;
 
   for (const cand of candidates) {
-    const score = scoreQuadCandidate(cand.corners, grad, size, gridSize);
+    const score = scoreQuadCandidate(cand.corners, grad, rgb, size, gridSize);
     if (score > bestScore) {
       bestScore = score;
       best = cand;
@@ -503,7 +589,7 @@ export function detectCubeContour(imageData, gridSize = 3) {
   return {
     found: true,
     corners: normalized,
-    confidence: Math.min(1, bestScore / 35),
+    confidence: Math.min(1, bestScore / 38),
     method: best.method
   };
 }

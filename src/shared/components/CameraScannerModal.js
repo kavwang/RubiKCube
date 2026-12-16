@@ -4,21 +4,30 @@ import { CameraStreamManager } from "../camera/CameraStreamManager.js";
 import {
   FACE_SCAN_GUIDES,
   SCAN_FACE_ORDER,
+  buildCenterCalibratedRefs,
   buildStickerStateFromFaces,
+  check3x3CenterMatch,
   classifyAll2x2Faces,
   classifyAll3x3Faces,
   classifyFaceSamples,
-  countScannedColors
+  countScannedColors,
+  isSameFaceAsPrevious,
+  validateScannedCube
 } from "../camera/CubeColorClassifier.js";
 import {
   detectCubeContour,
   sampleQuadGridFromImageData
 } from "../camera/CubeContourDetector.js";
+import {
+  translateDomainError2x2,
+  translateDomainError3x3
+} from "../utils/error-helpers.js";
 import i18n from "../../i18n/i18n.js";
 
-const STABILITY_FRAMES = 6;
+const STABILITY_FRAMES = 10;
 const SAMPLE_INTERVAL_MS = 85;
-const AUTO_CAPTURE_COOLDOWN_MS = 950;
+const AUTO_CAPTURE_COOLDOWN_MS = 1800;
+const AUTO_CAPTURE_MIN_CONFIDENCE = 0.45;
 const WORK_CANVAS_SIZE = 240;
 const CONTOUR_EMA_ALPHA = 0.45;
 const CONTOUR_MISS_GRACE = 3;
@@ -54,7 +63,7 @@ export class CameraScannerModal {
     this.streamManager = new CameraStreamManager();
     this.isOpen = false;
     this.activeFace = "F";
-    this.autoCapture = true;
+    this.autoCapture = false; // Deliberate manual capture by default; opt-in guarded auto-capture
     this.manualGridMode = false;
     this.brushColor = "U";
     this.faceRgbMap = {};
@@ -71,6 +80,11 @@ export class CameraScannerModal {
     this._smoothedCorners = null;
     this._missCount = 0;
     this._contourFound = false;
+    this._lastConfidence = 0;
+    this._lastCapturedRgb = null;
+    this._waitingForFaceChange = false;
+    this._lostContourStreak = 0;
+    this._lastValidation = { ok: false, code: "INCOMPLETE", remainingFaces: 6 };
 
     this.sampleCanvas = this.doc.createElement("canvas");
     this.sampleCanvas.width = WORK_CANVAS_SIZE;
@@ -112,6 +126,11 @@ export class CameraScannerModal {
     this._smoothedCorners = null;
     this._missCount = 0;
     this._contourFound = false;
+    this._lastConfidence = 0;
+    this._lastCapturedRgb = null;
+    this._waitingForFaceChange = false;
+    this._lostContourStreak = 0;
+    this._lastValidation = { ok: false, code: "INCOMPLETE", remainingFaces: 6 };
   }
 
   close() {
@@ -187,7 +206,6 @@ export class CameraScannerModal {
       this._smoothedCorners = nextCorners.map((p) => ({ ...p }));
       return this._smoothedCorners;
     }
-    // Reset smoothing if contour jumped significantly (>22% of frame)
     let jump = 0;
     for (let i = 0; i < 4; i += 1) {
       jump = Math.max(
@@ -212,7 +230,6 @@ export class CameraScannerModal {
     const videoRect = this.videoEl.getBoundingClientRect();
     if (!videoRect.width || !videoRect.height) return;
 
-    // Fit detection square cleanly inside the rendered object-contain video frame
     const scale = Math.min(videoRect.width / vw, videoRect.height / vh);
     const renderedW = vw * scale;
     const renderedH = vh * scale;
@@ -240,37 +257,55 @@ export class CameraScannerModal {
         { x: 0.16, y: 0.84 }
       ];
       this._contourFound = true;
+      this._lastConfidence = 1;
+      this._lostContourStreak = 0;
       rgbSamples = sampleQuadGridFromImageData(imageData, activeQuad, this.size);
     } else {
       const detection = detectCubeContour(imageData, this.size);
       if (detection.found && detection.corners) {
         this._missCount = 0;
+        this._lostContourStreak = 0;
         this._contourFound = true;
+        this._lastConfidence = detection.confidence;
         activeQuad = this.smoothCorners(detection.corners);
         rgbSamples = sampleQuadGridFromImageData(imageData, activeQuad, this.size);
       } else {
         this._missCount += 1;
+        this._lostContourStreak += 1;
+        // Losing contour briefly indicates the user is turning/moving the cube
+        if (this._lostContourStreak >= 2) {
+          this._waitingForFaceChange = false;
+        }
         if (this._missCount <= CONTOUR_MISS_GRACE && this._smoothedCorners) {
           this._contourFound = true;
           activeQuad = this._smoothedCorners;
           rgbSamples = sampleQuadGridFromImageData(imageData, activeQuad, this.size);
         } else {
           this._contourFound = false;
+          this._lastConfidence = 0;
           this._smoothedCorners = null;
           this.lastLiveRgb = null;
           this._stableCount = 0;
           this._stableKey = "";
           this.drawOverlay(null, null, false);
-          this.updateStabilityIndicator(false, false);
+          this.updateStabilityIndicator({ contourFound: false, isStable: false });
           return;
         }
       }
     }
 
-    const detected = classifyFaceSamples(rgbSamples);
-    if (this.size === 3) {
-      detected[4] = this.activeFace;
+    // Check whether user has rotated away from the previously captured face
+    if (this._waitingForFaceChange && this._lastCapturedRgb) {
+      if (!isSameFaceAsPrevious(rgbSamples, this._lastCapturedRgb)) {
+        this._waitingForFaceChange = false;
+      }
     }
+
+    const refs = this.size === 3 ? buildCenterCalibratedRefs(this.faceRgbMap) : undefined;
+    const detected = classifyFaceSamples(rgbSamples, refs);
+    const centerCheck = this.size === 3
+      ? check3x3CenterMatch(rgbSamples, this.activeFace, this.faceRgbMap)
+      : { matches: true, detectedCenter: null };
 
     this.lastLiveRgb = rgbSamples;
     this.livePreviewColors = detected;
@@ -283,28 +318,35 @@ export class CameraScannerModal {
       this._stableCount = 1;
     }
 
-    const isStable = this._stableCount >= STABILITY_FRAMES;
-    this.drawOverlay(activeQuad, detected, isStable);
-    this.updateStabilityIndicator(true, isStable);
-
-    if (
-      this.autoCapture &&
+    const highConfidence = this.manualGridMode || this._lastConfidence >= AUTO_CAPTURE_MIN_CONFIDENCE;
+    const isStable = this._stableCount >= STABILITY_FRAMES && highConfidence;
+    const canAutoNow =
       isStable &&
+      !this._waitingForFaceChange &&
+      centerCheck.matches &&
       !this.faceColorsMap[this.activeFace] &&
-      now >= this._autoCooldownUntil
-    ) {
+      now >= this._autoCooldownUntil;
+
+    this.drawOverlay(activeQuad, detected, isStable && centerCheck.matches && !this._waitingForFaceChange);
+    this.updateStabilityIndicator({
+      contourFound: true,
+      isStable,
+      waitingForFaceChange: this._waitingForFaceChange,
+      centerMismatch: this.size === 3 && !centerCheck.matches ? centerCheck.detectedCenter : null
+    });
+
+    if (this.autoCapture && canAutoNow) {
       this.captureCurrentFace(true);
     }
   }
 
-  drawOverlay(quadNorm, detectedColors, isStable) {
+  drawOverlay(quadNorm, detectedColors, isReady) {
     if (!this.overlayCanvas) return;
     const ctx = this.overlayCanvas.getContext("2d");
     const W = this.overlayCanvas.width;
     const H = this.overlayCanvas.height;
     ctx.clearRect(0, 0, W, H);
 
-    // Subtle corner brackets for detection zone
     ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
     ctx.lineWidth = 2;
     const bLen = 18;
@@ -326,12 +368,11 @@ export class CameraScannerModal {
     if (!quadNorm) return;
 
     const pts = quadNorm.map((p) => ({ x: p.x * W, y: p.y * H }));
-    const strokeColor = isStable ? "#22c55e" : "#38bdf8";
+    const strokeColor = isReady ? "#22c55e" : "#38bdf8";
 
-    // Draw outer detected cube contour
     ctx.save();
     ctx.strokeStyle = strokeColor;
-    ctx.lineWidth = isStable ? 3.5 : 2.5;
+    ctx.lineWidth = isReady ? 3.5 : 2.5;
     ctx.beginPath();
     ctx.moveTo(pts[0].x, pts[0].y);
     ctx.lineTo(pts[1].x, pts[1].y);
@@ -340,8 +381,7 @@ export class CameraScannerModal {
     ctx.closePath();
     ctx.stroke();
 
-    // Draw warped internal N x N grid lines
-    ctx.strokeStyle = isStable ? "rgba(34, 197, 94, 0.75)" : "rgba(56, 189, 248, 0.65)";
+    ctx.strokeStyle = isReady ? "rgba(34, 197, 94, 0.75)" : "rgba(56, 189, 248, 0.65)";
     ctx.lineWidth = 1.5;
     for (let k = 1; k < this.size; k += 1) {
       const f = k / this.size;
@@ -360,7 +400,6 @@ export class CameraScannerModal {
       ctx.stroke();
     }
 
-    // Draw detected sticker color dots inside each warped cell
     if (detectedColors) {
       for (let row = 0; row < this.size; row += 1) {
         for (let col = 0; col < this.size; col += 1) {
@@ -390,6 +429,8 @@ export class CameraScannerModal {
 
     const face = this.activeFace;
     this.faceRgbMap[face] = this.lastLiveRgb.map((c) => [...c]);
+    this._lastCapturedRgb = this.lastLiveRgb.map((c) => [...c]);
+    this._waitingForFaceChange = true;
     delete this.manualOverrides[face];
 
     this.reclassifyCapturedFaces();
@@ -439,6 +480,7 @@ export class CameraScannerModal {
     this.activeFace = face;
     this._stableCount = 0;
     this._stableKey = "";
+    this._waitingForFaceChange = false;
     this.updateReviewUI();
   }
 
@@ -456,6 +498,11 @@ export class CameraScannerModal {
   }
 
   applyResult() {
+    const validation = validateScannedCube(this.size, this.faceColorsMap);
+    if (!validation.ok) {
+      this.updateReviewUI();
+      return;
+    }
     const stickerState = buildStickerStateFromFaces(this.size, this.faceColorsMap);
     this.onApply?.(stickerState, this.faceColorsMap);
     this.close();
@@ -496,6 +543,15 @@ export class CameraScannerModal {
       }
     }, [i18n.t("camera.manualGrid")]);
 
+    this.resetAllBtn = createElement("button", {
+      type: "button",
+      className: "btn-apple touch-target-expand text-[11px] px-2.5 py-1.5 min-h-[36px] rounded-lg bg-white/15 text-white border border-white/20",
+      onclick: () => {
+        this.resetState();
+        this.updateReviewUI();
+      }
+    }, [i18n.t("camera.resetAll")]);
+
     this.torchBtn = createElement("button", {
       type: "button",
       className: "btn-apple touch-target-expand text-xs px-2.5 py-1.5 min-h-[36px] rounded-lg bg-white/15 text-white border border-white/20 hidden",
@@ -525,6 +581,7 @@ export class CameraScannerModal {
     }, ["✕"]);
 
     topActions.appendChild(this.manualGridBtn);
+    topActions.appendChild(this.resetAllBtn);
     topActions.appendChild(this.torchBtn);
     topActions.appendChild(this.switchBtn);
     topActions.appendChild(closeBtn);
@@ -570,7 +627,7 @@ export class CameraScannerModal {
 
     // Stability / contour status at bottom of viewfinder
     this.stabilityEl = createElement("div", {
-      className: "absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/75 border border-white/15 text-[11px] text-white/90 pointer-events-none z-10 whitespace-nowrap"
+      className: "absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/80 border border-white/15 text-[11px] text-white/90 pointer-events-none z-10 max-w-[92%] truncate text-center"
     }, [i18n.t("camera.detectingContour")]);
     viewfinder.appendChild(this.stabilityEl);
 
@@ -653,6 +710,15 @@ export class CameraScannerModal {
     reviewRow.appendChild(rightReviewCol);
     bottomPanel.appendChild(reviewRow);
 
+    // Live Solvability / Reasonableness Validation Banner
+    this.validationBanner = createElement("div", {
+      id: "scanValidationBanner",
+      role: "status",
+      "aria-live": "polite",
+      className: "px-3 py-2 rounded-xl border text-[11px] font-medium leading-snug"
+    });
+    bottomPanel.appendChild(this.validationBanner);
+
     // Primary Actions Row
     const actionsRow = createElement("div", { className: "flex items-center gap-2" });
 
@@ -680,6 +746,7 @@ export class CameraScannerModal {
     this.applyBtn = createElement("button", {
       type: "button",
       className: "btn-apple btn-apple-primary touch-target-expand flex-1 h-11 text-xs sm:text-sm font-semibold rounded-xl",
+      disabled: true,
       onclick: () => this.applyResult()
     }, [i18n.t("camera.applyToCube")]);
 
@@ -693,18 +760,36 @@ export class CameraScannerModal {
     this.updateReviewUI();
   }
 
-  updateStabilityIndicator(contourFound, isStable) {
+  updateStabilityIndicator({ contourFound, isStable, waitingForFaceChange = false, centerMismatch = null }) {
     if (!this.stabilityEl) return;
+    this.stabilityEl.classList.remove(
+      "border-green-400/60", "text-green-200",
+      "border-amber-400/70", "text-amber-200"
+    );
+
     if (!contourFound) {
       this.stabilityEl.textContent = i18n.t("camera.detectingContour");
-      this.stabilityEl.classList.remove("border-green-400/60", "text-green-200");
+    } else if (waitingForFaceChange) {
+      this.stabilityEl.textContent = i18n.t("camera.turnToNextFace", {
+        face: this.activeFace,
+        color: i18n.t(FACE_COLOR_KEY[this.activeFace])
+      });
+      this.stabilityEl.classList.add("border-amber-400/70", "text-amber-200");
+    } else if (centerMismatch) {
+      this.stabilityEl.textContent = i18n.t("camera.wrongCenterFace", {
+        detected: centerMismatch,
+        detectedColor: i18n.t(FACE_COLOR_KEY[centerMismatch]),
+        target: this.activeFace,
+        targetColor: i18n.t(FACE_COLOR_KEY[this.activeFace])
+      });
+      this.stabilityEl.classList.add("border-amber-400/70", "text-amber-200");
     } else if (isStable) {
       this.stabilityEl.textContent = i18n.t("camera.stableReady");
       this.stabilityEl.classList.add("border-green-400/60", "text-green-200");
     } else {
       this.stabilityEl.textContent = i18n.t("camera.contourStabilizing");
-      this.stabilityEl.classList.remove("border-green-400/60", "text-green-200");
     }
+
     if (this.captureBtn) {
       this.captureBtn.disabled = !contourFound;
     }
@@ -762,8 +847,29 @@ export class CameraScannerModal {
       this.captureBtn.textContent = activeColors ? i18n.t("camera.recapture") : i18n.t("camera.captureFace");
     }
 
+    // Run full physical cube reasonableness & solvability validation
+    const validation = validateScannedCube(this.size, this.faceColorsMap);
+    this._lastValidation = validation;
+
+    if (this.validationBanner) {
+      this.validationBanner.className = "px-3 py-2 rounded-xl border text-[11px] font-medium leading-snug";
+      if (validation.ok) {
+        this.validationBanner.textContent = i18n.t("camera.validationOk");
+        this.validationBanner.classList.add("bg-green-500/15", "border-green-400/40", "text-green-200");
+      } else if (validation.code === "INCOMPLETE") {
+        this.validationBanner.textContent = i18n.t("camera.validationIncomplete", { n: validation.remainingFaces });
+        this.validationBanner.classList.add("bg-white/5", "border-white/15", "text-white/75");
+      } else {
+        const translatedReason = this.size === 3
+          ? translateDomainError3x3(validation.message, validation)
+          : translateDomainError2x2(validation.message);
+        this.validationBanner.textContent = i18n.t("camera.validationInvalid", { reason: translatedReason });
+        this.validationBanner.classList.add("bg-red-500/15", "border-red-400/50", "text-red-200");
+      }
+    }
+
     if (this.applyBtn) {
-      this.applyBtn.disabled = doneCount === 0;
+      this.applyBtn.disabled = !validation.ok;
     }
 
     if (this.countsRow) {

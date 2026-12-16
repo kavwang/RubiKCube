@@ -129,3 +129,42 @@ test("detectCubeContour rejects blank/empty frame without false positive", () =>
   assert.equal(det.found, false);
   assert.equal(det.corners, null);
 });
+
+test("detectCubeContour rejects non-cube striped or noisy dark backgrounds", () => {
+  const width = 180;
+  const height = 180;
+
+  // 1. Horizontal stripes (no vertical grid seams)
+  const stripes = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    const bright = Math.floor(y / 18) % 2 === 0 ? 210 : 30;
+    for (let x = 0; x < width; x += 1) {
+      const idx = (y * width + x) * 4;
+      stripes[idx] = bright;
+      stripes[idx + 1] = bright;
+      stripes[idx + 2] = bright;
+      stripes[idx + 3] = 255;
+    }
+  }
+  assert.equal(detectCubeContour({ width, height, data: stripes }, 3).found, false);
+
+  // 2. High-frequency noisy texture inside a bright square
+  const noisy = new Uint8ClampedArray(width * height * 4);
+  let seed = 1337;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const inBox = x >= 40 && x < 140 && y >= 40 && y < 140;
+      const v = inBox ? Math.floor(rand() * 255) : 20;
+      const idx = (y * width + x) * 4;
+      noisy[idx] = v;
+      noisy[idx + 1] = Math.floor(rand() * 255 * (inBox ? 1 : 0.1));
+      noisy[idx + 2] = Math.floor(rand() * 255 * (inBox ? 1 : 0.1));
+      noisy[idx + 3] = 255;
+    }
+  }
+  assert.equal(detectCubeContour({ width, height, data: noisy }, 3).found, false);
+});
