@@ -28,10 +28,10 @@ import i18n from "../../i18n/i18n.js";
 const STABILITY_FRAMES = 10;
 const SAMPLE_INTERVAL_MS = 85;
 const AUTO_CAPTURE_COOLDOWN_MS = 1800;
-const AUTO_CAPTURE_MIN_CONFIDENCE = 0.45;
-const WORK_CANVAS_SIZE = 240;
+const AUTO_CAPTURE_MIN_CONFIDENCE = 0.42;
+const WORK_CANVAS_SIZE = 220;
 const CONTOUR_EMA_ALPHA = 0.45;
-const CONTOUR_MISS_GRACE = 3;
+const CONTOUR_MISS_GRACE = 5;
 
 const FACE_COLOR_KEY = {
   U: "colors.white",
@@ -264,7 +264,7 @@ export class CameraScannerModal {
       this._lostContourStreak = 0;
       rgbSamples = sampleQuadGridFromImageData(imageData, activeQuad, this.size);
     } else {
-      const detection = detectCubeContour(imageData, this.size);
+      const detection = detectCubeContour(imageData, this.size, this._smoothedCorners);
       if (detection.found && detection.corners) {
         this._missCount = 0;
         this._lostContourStreak = 0;
@@ -368,7 +368,33 @@ export class CameraScannerModal {
       ctx.stroke();
     }
 
-    if (!quadNorm) return;
+    if (!quadNorm) {
+      // Subtle center alignment guide while searching for the cube contour
+      const gx = W * 0.18;
+      const gy = H * 0.18;
+      const gw = W * 0.64;
+      const gh = H * 0.64;
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.26)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([7, 7]);
+      ctx.strokeRect(gx, gy, gw, gh);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+      ctx.lineWidth = 1;
+      for (let i = 1; i < this.size; i += 1) {
+        const f = i / this.size;
+        ctx.beginPath();
+        ctx.moveTo(gx + gw * f, gy);
+        ctx.lineTo(gx + gw * f, gy + gh);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(gx, gy + gh * f);
+        ctx.lineTo(gx + gw, gy + gh * f);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
 
     const pts = quadNorm.map((p) => ({ x: p.x * W, y: p.y * H }));
     const strokeColor = isReady ? "#22c55e" : "#38bdf8";
