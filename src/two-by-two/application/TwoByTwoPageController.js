@@ -1,5 +1,6 @@
 import { CORNERS, MOVE_FACE, POS_FACES } from "../config/two-by-two-constants.js";
 import { cubieToStickerState, decodeCubeFromStickers, makeSolvedStickerState } from "../domain/two-by-two-cube-state.js";
+import { LBL_2X2_STAGES, detectLblStage2x2 } from "../domain/two-by-two-lbl-stage.js";
 import { applyMoveCOMulti, applyMoveCPMulti } from "../domain/two-by-two-moves.js";
 import { generateRandomSolvableState } from "../domain/two-by-two-solver-service.js";
 import { CubeView } from "../infrastructure/two-by-two-cube-view.js";
@@ -89,6 +90,7 @@ export class TwoByTwoPageController {
 
     this.view.buildCubeFromState(this.stickerState);
     this.pageView.updateCubeNet(this.stickerState);
+    this.updateLblStageHud();
     this.bootstrapSolver();
 
     i18n.updateDOM(this.doc);
@@ -111,6 +113,58 @@ export class TwoByTwoPageController {
     }
   }
 
+  updateLblStageHud() {
+    const stageInfo = detectLblStage2x2(this.stickerState);
+
+    if (this.currentMode === "solve" && this.solutionMoves.length > 0 && this.solverMethod === "lbl") {
+      if (this.currentStep >= this.solutionMoves.length) {
+        this.pageView.updateLblStage({
+          mode: "playback",
+          stageInfo,
+          playbackInfo: { isSolved: true, isFastest: false, activeStage: null, stageStep: 0, stageTotalSteps: 0 }
+        });
+        return;
+      }
+
+      let activePhase = null;
+      for (let i = this.solutionPhases.length - 1; i >= 0; i -= 1) {
+        const p = this.solutionPhases[i];
+        const endIdx = typeof p.endIdx === "number"
+          ? p.endIdx
+          : (i < this.solutionPhases.length - 1 ? this.solutionPhases[i + 1].startIdx : this.solutionMoves.length);
+        if (endIdx > p.startIdx && this.currentStep >= p.startIdx) {
+          activePhase = { ...p, endIdx };
+          break;
+        }
+      }
+
+      if (activePhase) {
+        const matchedMeta = LBL_2X2_STAGES.find((s) => s.phaseName === activePhase.name);
+        if (matchedMeta) {
+          const liveStageEntry = stageInfo.valid ? stageInfo.stages[matchedMeta.index] : null;
+          this.pageView.updateLblStage({
+            mode: "playback",
+            stageInfo,
+            playbackInfo: {
+              isSolved: false,
+              isFastest: false,
+              activeStage: liveStageEntry || { ...matchedMeta, subDone: 0 },
+              stageStep: Math.max(0, this.currentStep - activePhase.startIdx),
+              stageTotalSteps: Math.max(1, activePhase.endIdx - activePhase.startIdx)
+            }
+          });
+          return;
+        }
+      }
+    }
+
+    this.pageView.updateLblStage({
+      mode: "live",
+      stageInfo,
+      playbackInfo: null
+    });
+  }
+
   onStickerClick(key) {
     if (this.animationBusy || this.currentMode !== "edit") return;
     this.stickerState.set(key, this.selectedFace);
@@ -120,6 +174,7 @@ export class TwoByTwoPageController {
     this.pageView.setAmbientState("idle");
     soundFX.playPaint();
     this.clearSolutionView();
+    this.updateLblStageHud();
   }
 
   async handleSwipeTurn(moveToken) {
@@ -138,6 +193,7 @@ export class TwoByTwoPageController {
     this.pageView.updateCubeNet(this.stickerState);
     this.pageView.setAmbientState("idle");
     this.clearSolutionView();
+    this.updateLblStageHud();
 
     this.animationBusy = false;
     this.updateControlsState();
@@ -151,6 +207,7 @@ export class TwoByTwoPageController {
     const hasSolution = this.solutionMoves && this.solutionMoves.length > 0;
     this.pageView.setMode(mode, hasSolution);
     this.updateMoveGuide();
+    this.updateLblStageHud();
 
     if (mode === "solve") {
       this.view.resetRootRotation();
@@ -203,6 +260,7 @@ export class TwoByTwoPageController {
     this.pageView.setAmbientState("idle");
     soundFX.playTurn();
     this.clearSolutionView();
+    this.updateLblStageHud();
     this.pageView.statusBar.setRawText(
       i18n.t("status.scrambleApplied", { n: example.scramble.length }) + `: ${example.scramble.join(" ")}`,
       "success"
@@ -217,6 +275,7 @@ export class TwoByTwoPageController {
     this.pageView.setAmbientState("idle");
     soundFX.playPaint();
     this.clearSolutionView();
+    this.updateLblStageHud();
     this.pageView.statusBar.setStatus("status.manualSolveInfo", {}, "success");
   }
 
@@ -229,6 +288,7 @@ export class TwoByTwoPageController {
     this.pageView.updateCubeNet(this.stickerState);
     this.pageView.setAmbientState("idle");
     this.clearSolutionView();
+    this.updateLblStageHud();
     this.pageView.statusBar.setStatus("status.clearedInfo", {}, "warning");
   }
 
@@ -247,6 +307,7 @@ export class TwoByTwoPageController {
         this.pageView.setAmbientState("idle");
         soundFX.playSolveReady();
         this.clearSolutionView();
+        this.updateLblStageHud();
         this.pageView.statusBar.setStatus("camera.appliedSuccess", {}, "success");
       }
     });
@@ -339,6 +400,7 @@ export class TwoByTwoPageController {
     }
     this.updateControlsState();
     this.updateMoveGuide();
+    this.updateLblStageHud();
 
     if (this.solutionMoves.length === 0) {
       this.pageView.setAmbientState("solved");
@@ -365,6 +427,7 @@ export class TwoByTwoPageController {
 
     this.pageView.hideSolutionView();
     this.updateControlsState();
+    this.updateLblStageHud();
   }
 
   updateControlsState() {
@@ -394,6 +457,7 @@ export class TwoByTwoPageController {
     this.pageView.updateCurrentStep(this.currentStep);
     this.pageView.updateCubeNet(this.stickerState);
     this.pageView.setAmbientState("idle");
+    this.updateLblStageHud();
 
     this.animationBusy = false;
     this.updateControlsState();
@@ -420,6 +484,7 @@ export class TwoByTwoPageController {
     this.pageView.updateCubeNet(this.stickerState);
     this.pageView.updateCurrentStep(this.currentStep);
     this.pageView.setAmbientState("idle");
+    this.updateLblStageHud();
 
     if (this.currentStep === 0) {
       this.pageView.statusBar.setStatus("status.backToStart", {}, "success");
@@ -448,6 +513,7 @@ export class TwoByTwoPageController {
     this.syncPlaybackState(targetStep);
     this.pageView.updateCubeNet(this.stickerState);
     this.pageView.updateCurrentStep(this.currentStep);
+    this.updateLblStageHud();
 
     if (this.currentStep === 0) {
       this.pageView.setAmbientState("idle");
@@ -509,6 +575,7 @@ export class TwoByTwoPageController {
 
     this.currentStep += 1;
     this.pageView.updateCurrentStep(this.currentStep);
+    this.updateLblStageHud();
 
     if (this.currentStep >= this.solutionMoves.length) {
       this.pageView.statusBar.setStatus("status.solvedComplete", {}, "success");

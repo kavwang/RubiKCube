@@ -146,6 +146,24 @@
     "short_lbl_3x3_p7": "頂稜",
     "short_optimal_3x3": "Kociemba"
   },
+  "lblStage": {
+    "badge": "LBL {{current}}/{{total}}",
+    "allSolved": "魔方已全部復原",
+    "solvedTag": "完成",
+    "solvedHint": "恭喜！所有 LBL 分層階段皆已完成。",
+    "pieceProgress": "{{done}}/{{total}} 塊",
+    "stepInStage": "本階段 {{current}}/{{total}} 步",
+    "goal_2x2_p1": "目標：復原頂層白色 4 顆角塊與側面顏色對齊",
+    "goal_2x2_p2": "目標：翻轉底層 4 顆角塊，讓底面全部朝向黃色 (OLL)",
+    "goal_2x2_p3": "目標：調整底層 4 顆角塊位置完成復原 (PLL)",
+    "goal_3x3_p1": "目標：在頂層拼出白色十字並對齊 4 個側面中心色",
+    "goal_3x3_p2": "目標：將 4 顆白色角塊歸位，完成完整第一層",
+    "goal_3x3_p3": "目標：將中層 4 顆不含黃色的稜塊歸位，完成前兩層",
+    "goal_3x3_p4": "目標：調整底面 4 顆稜塊朝向，拼出黃色十字",
+    "goal_3x3_p5": "目標：翻轉底面 4 顆角塊，讓整面呈現黃色",
+    "goal_3x3_p6": "目標：將底層 4 顆角塊移動到正確的角落位置",
+    "goal_3x3_p7": "目標：交換底層稜塊位置，完成整顆魔方復原"
+  },
   "algorithms": {
     "sune": "Sune (小魚 1)",
     "antisune": "Anti-Sune (小魚 2)",

@@ -146,6 +146,24 @@
     "short_lbl_3x3_p7": "PLL-E",
     "short_optimal_3x3": "Kociemba"
   },
+  "lblStage": {
+    "badge": "LBL {{current}}/{{total}}",
+    "allSolved": "Cube Fully Solved",
+    "solvedTag": "Done",
+    "solvedHint": "All LBL stages completed!",
+    "pieceProgress": "{{done}}/{{total}} pcs",
+    "stepInStage": "Stage {{current}}/{{total}}",
+    "goal_2x2_p1": "Goal: Solve the 4 white first-layer corners with matching sides",
+    "goal_2x2_p2": "Goal: Orient all 4 bottom corners yellow-down (OLL)",
+    "goal_2x2_p3": "Goal: Permute bottom corners into their solved positions (PLL)",
+    "goal_3x3_p1": "Goal: Build the white cross aligned with all 4 side centers",
+    "goal_3x3_p2": "Goal: Insert all 4 white corners to complete Layer 1",
+    "goal_3x3_p3": "Goal: Insert the 4 middle-layer edges to complete F2L",
+    "goal_3x3_p4": "Goal: Orient bottom edges to form the yellow cross",
+    "goal_3x3_p5": "Goal: Orient bottom corners to make the full yellow face",
+    "goal_3x3_p6": "Goal: Permute bottom corners to their matching slots",
+    "goal_3x3_p7": "Goal: Permute the last-layer edges to finish the cube"
+  },
   "algorithms": {
     "sune": "Sune (Fish 1)",
     "antisune": "Anti-Sune (Fish 2)",

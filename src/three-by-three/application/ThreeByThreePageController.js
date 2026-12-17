@@ -1,4 +1,5 @@
 import { createCubeEngine } from "../domain/three-by-three-cube-engine.js";
+import { LBL_3X3_STAGES, detectLblStage3x3 } from "../domain/three-by-three-lbl-stage.js";
 import { ThreeByThreeCubeView } from "../infrastructure/three-by-three-cube-view.js";
 import { ThreeByThreePageView } from "./ThreeByThreePageView.js";
 
@@ -88,6 +89,59 @@ export class ThreeByThreePageController {
   initStickerState() {
     this.stickerState = this.view.getCurrentStickerState();
     this.pageView.updateCubeNet(this.stickerState);
+    this.updateLblStageHud();
+  }
+
+  updateLblStageHud() {
+    const stageInfo = detectLblStage3x3(this.stickerState, this.engine);
+
+    if (this.currentMode === "solve" && this.solutionMoves.length > 0 && this.solverMethod === "lbl") {
+      if (this.currentStep >= this.solutionMoves.length) {
+        this.pageView.updateLblStage({
+          mode: "playback",
+          stageInfo,
+          playbackInfo: { isSolved: true, isFastest: false, activeStage: null, stageStep: 0, stageTotalSteps: 0 }
+        });
+        return;
+      }
+
+      let activePhase = null;
+      for (let i = this.solutionPhases.length - 1; i >= 0; i -= 1) {
+        const p = this.solutionPhases[i];
+        const endIdx = typeof p.endIdx === "number"
+          ? p.endIdx
+          : (i < this.solutionPhases.length - 1 ? this.solutionPhases[i + 1].startIdx : this.solutionMoves.length);
+        if (endIdx > p.startIdx && this.currentStep >= p.startIdx) {
+          activePhase = { ...p, endIdx };
+          break;
+        }
+      }
+
+      if (activePhase) {
+        const matchedMeta = LBL_3X3_STAGES.find((s) => s.phaseName === activePhase.name);
+        if (matchedMeta) {
+          const liveStageEntry = stageInfo.valid ? stageInfo.stages[matchedMeta.index] : null;
+          this.pageView.updateLblStage({
+            mode: "playback",
+            stageInfo,
+            playbackInfo: {
+              isSolved: false,
+              isFastest: false,
+              activeStage: liveStageEntry || { ...matchedMeta, subDone: 0 },
+              stageStep: Math.max(0, this.currentStep - activePhase.startIdx),
+              stageTotalSteps: Math.max(1, activePhase.endIdx - activePhase.startIdx)
+            }
+          });
+          return;
+        }
+      }
+    }
+
+    this.pageView.updateLblStage({
+      mode: "live",
+      stageInfo,
+      playbackInfo: null
+    });
   }
 
   onStickerClick(key) {
@@ -101,6 +155,7 @@ export class ThreeByThreePageController {
     this.pageView.setAmbientState("idle");
     soundFX.playPaint();
     this.clearSolutionView();
+    this.updateLblStageHud();
   }
 
   async handleSwipeTurn(moveToken) {
@@ -118,6 +173,7 @@ export class ThreeByThreePageController {
     this.pageView.updateCubeNet(this.stickerState);
     this.pageView.setAmbientState("idle");
     this.clearSolutionView();
+    this.updateLblStageHud();
 
     this.animationBusy = false;
     this.updateControlsState();
@@ -130,6 +186,7 @@ export class ThreeByThreePageController {
     const hasSolution = this.solutionMoves && this.solutionMoves.length > 0;
     this.pageView.setMode(mode, hasSolution);
     this.updateMoveGuide();
+    this.updateLblStageHud();
     if (mode === "solve" && !hasSolution) {
       this.pageView.statusBar.setStatus("status.solveReady");
     }
@@ -194,6 +251,7 @@ export class ThreeByThreePageController {
     this.pageView.updateCubeNet(this.stickerState);
     this.pageView.setAmbientState("idle");
     this.clearSolutionView();
+    this.updateLblStageHud();
     this.pageView.statusBar.setStatus("status.clearedInfo", {}, "warning");
   }
 
@@ -215,6 +273,7 @@ export class ThreeByThreePageController {
         this.pageView.setAmbientState("idle");
         soundFX.playSolveReady();
         this.clearSolutionView();
+        this.updateLblStageHud();
         this.pageView.statusBar.setStatus("camera.appliedSuccess", {}, "success");
       }
     });
@@ -244,6 +303,7 @@ export class ThreeByThreePageController {
     this.pageView.setAmbientState("idle");
     soundFX.playTurn();
     this.clearSolutionView();
+    this.updateLblStageHud();
     this.pageView.statusBar.setRawText(
       i18n.t("status.scrambleApplied", { n: this.scrambleMoves.length }),
       "success"
@@ -341,6 +401,12 @@ export class ThreeByThreePageController {
       this.solutionPhases.push({ name: planPhases[currentPhase].name, startIdx: newIdx });
     }
 
+    for (let i = 0; i < this.solutionPhases.length; i += 1) {
+      this.solutionPhases[i].endIdx = i < this.solutionPhases.length - 1
+        ? this.solutionPhases[i + 1].startIdx
+        : newIdx;
+    }
+
     this.currentStep = 0;
     this.pageView.updateSolutionSteps(this.solutionMoves, this.solutionPhases, this.currentStep);
     if (this.currentMode !== "solve") {
@@ -352,6 +418,7 @@ export class ThreeByThreePageController {
     }
     this.updateControlsState();
     this.updateMoveGuide();
+    this.updateLblStageHud();
 
     if (!this.solutionMoves.length) {
       this.pageView.setAmbientState("solved");
@@ -375,6 +442,7 @@ export class ThreeByThreePageController {
     this.view?.hideMoveGuide();
     this.pageView.hideSolutionView();
     this.updateControlsState();
+    this.updateLblStageHud();
   }
 
   updateControlsState() {
@@ -401,6 +469,7 @@ export class ThreeByThreePageController {
     this.pageView.updateCurrentStep(this.currentStep);
     this.pageView.updateCubeNet(this.stickerState);
     this.pageView.setAmbientState("idle");
+    this.updateLblStageHud();
 
     this.animationBusy = false;
     this.updateControlsState();
@@ -425,6 +494,7 @@ export class ThreeByThreePageController {
     this.pageView.updateCubeNet(this.stickerState);
     this.pageView.updateCurrentStep(this.currentStep);
     this.pageView.setAmbientState("idle");
+    this.updateLblStageHud();
 
     if (this.currentStep === 0) {
       this.pageView.statusBar.setStatus("status.backToStart", {}, "success");
@@ -460,6 +530,7 @@ export class ThreeByThreePageController {
     this.pageView.updateCubeNet(this.stickerState);
     this.currentStep = targetStep;
     this.pageView.updateCurrentStep(this.currentStep);
+    this.updateLblStageHud();
 
     if (this.currentStep === 0) {
       this.pageView.setAmbientState("idle");
@@ -492,6 +563,7 @@ export class ThreeByThreePageController {
     this.stickerState = this.view.getCurrentStickerState();
     this.pageView.updateCubeNet(this.stickerState);
     this.pageView.updateCurrentStep(this.currentStep);
+    this.updateLblStageHud();
 
     if (this.currentStep >= this.solutionMoves.length) {
       this.pageView.statusBar.setStatus("status.solvedComplete", {}, "success");

@@ -1,6 +1,7 @@
 import { createElement } from '../utils/dom-helpers.js';
 import i18n from '../../i18n/i18n.js';
 import { describeMove } from '../utils/move-description.js';
+import { getShortPhaseLabel } from './PhaseProgressBar.js';
 
 export class FloatingSolverCard {
   constructor(container, options = {}) {
@@ -9,6 +10,7 @@ export class FloatingSolverCard {
     this.visible = false;
     this.currentStep = 0;
     this.moves = [];
+    this.phases = [];
     this.playing = false;
     this._hideTimer = null;
     this.init();
@@ -19,8 +21,9 @@ export class FloatingSolverCard {
     i18n.onLanguageChange(() => this.updateLabels());
   }
 
-  setSteps(moves, currentStep = 0) {
+  setSteps(moves, currentStep = 0, phases = []) {
     this.moves = moves;
+    this.phases = phases || [];
     this.currentStep = currentStep;
     this.updateUI();
   }
@@ -76,16 +79,20 @@ export class FloatingSolverCard {
 
     // Bottom-centered desktop HUD card (mobile uses dedicated bottom thumb dock)
     this.el = createElement('div', {
-      className: 'hidden absolute bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[460px] p-2.5 px-3.5 card-apple card-hud text-text-primary items-center justify-between gap-2 z-30 opacity-0 translate-y-2 transition-all duration-300 select-none overflow-hidden'
+      className: 'hidden absolute bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[520px] p-2.5 px-3.5 card-apple card-hud text-text-primary items-center justify-between gap-2 z-30 opacity-0 translate-y-2 transition-all duration-300 select-none overflow-hidden'
     });
 
     // Left side: Step info & current move
     const infoContainer = createElement('div', {
-      className: 'flex items-center gap-2 overflow-hidden'
+      className: 'flex items-center gap-1.5 overflow-hidden min-w-0'
     });
 
+    this.phaseChipEl = createElement('span', {
+      className: 'hidden text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/12 px-1.5 py-0.5 rounded shrink-0 whitespace-nowrap'
+    }, ['']);
+
     this.stepTitleEl = createElement('span', {
-      className: 'text-[9.5px] font-bold text-accent-blue bg-accent-blue/10 dark:bg-accent-blue/20 px-1.5 py-0.5 rounded shrink-0'
+      className: 'text-[9.5px] font-bold text-accent-blue bg-accent-blue/10 dark:bg-accent-blue/20 px-1.5 py-0.5 rounded shrink-0 tabular-nums'
     }, ['0/0']);
 
     this.moveCodeEl = createElement('span', {
@@ -96,6 +103,7 @@ export class FloatingSolverCard {
       className: 'text-[10px] text-text-secondary truncate font-medium max-w-[100px] xs:max-w-[120px] sm:max-w-none'
     }, ['Ready']);
 
+    infoContainer.appendChild(this.phaseChipEl);
     infoContainer.appendChild(this.stepTitleEl);
     infoContainer.appendChild(this.moveCodeEl);
     infoContainer.appendChild(this.moveDescEl);
@@ -218,6 +226,17 @@ export class FloatingSolverCard {
     // Update Counter
     this.stepTitleEl.textContent = `${this.currentStep}/${this.moves.length}`;
 
+    // Update current phase chip
+    if (this.phaseChipEl) {
+      const activePhase = this.findActivePhase();
+      if (activePhase) {
+        this.phaseChipEl.textContent = getShortPhaseLabel(activePhase.name);
+        this.phaseChipEl.classList.remove('hidden');
+      } else {
+        this.phaseChipEl.classList.add('hidden');
+      }
+    }
+
     // Update Move Instruction text
     if (this.currentStep === 0) {
       this.moveCodeEl.textContent = i18n.t('common.start') || 'START';
@@ -237,6 +256,23 @@ export class FloatingSolverCard {
     this.syncDisabledState();
 
     this.show(this.visible);
+  }
+
+  findActivePhase() {
+    if (!this.phases.length || !this.moves.length) return null;
+    const probeIdx = this.currentStep >= this.moves.length
+      ? this.moves.length - 1
+      : this.currentStep;
+    for (let i = this.phases.length - 1; i >= 0; i -= 1) {
+      const p = this.phases[i];
+      const end = typeof p.endIdx === 'number'
+        ? p.endIdx
+        : (i < this.phases.length - 1 ? this.phases[i + 1].startIdx : this.moves.length);
+      if (end > p.startIdx && probeIdx >= p.startIdx) {
+        return p;
+      }
+    }
+    return this.phases[0] || null;
   }
 
   syncDisabledState() {

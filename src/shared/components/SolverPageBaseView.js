@@ -9,7 +9,8 @@ import { StatusBar } from './StatusBar.js';
 import { FloatingSolverCard } from './FloatingSolverCard.js';
 import { ScrambleInputBar } from './ScrambleInputBar.js';
 import { CubeNetPreview } from './CubeNetPreview.js';
-import { PhaseProgressBar } from './PhaseProgressBar.js';
+import { PhaseProgressBar, getShortPhaseLabel } from './PhaseProgressBar.js';
+import { LblStageHud } from './LblStageHud.js';
 import { SkinSelector, getSavedSkin } from './SkinSelector.js';
 import { byId, createElement } from '../utils/dom-helpers.js';
 import { describeMove } from '../utils/move-description.js';
@@ -22,6 +23,7 @@ export class SolverPageBaseView {
     this.callbacks = controllerCallbacks;
     this._currentMode = 'edit';
     this._moves = [];
+    this._phases = [];
     this._currentStep = 0;
 
     this.setupUI();
@@ -171,6 +173,7 @@ export class SolverPageBaseView {
     });
 
     this.phaseBar = new PhaseProgressBar(this.solvePanelEl, {
+      size: this.config.size || 3,
       onPhaseClick: (stepIdx) => this.callbacks.onJumpToStep?.(stepIdx)
     });
 
@@ -199,7 +202,10 @@ export class SolverPageBaseView {
     const hudRow = createElement('div', {
       className: 'flex items-center justify-between gap-2'
     });
-    const hudLeft = createElement('div', { className: 'flex items-center gap-2 min-w-0' });
+    const hudLeft = createElement('div', { className: 'flex items-center gap-1.5 min-w-0' });
+    this.mobilePhaseBadge = createElement('span', {
+      className: 'hidden text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/12 px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap'
+    }, ['']);
     this.mobileStepBadge = createElement('span', {
       className: 'text-[11px] font-bold text-accent-blue bg-accent-blue/10 px-2 py-0.5 rounded-md tabular-nums shrink-0'
     }, ['0/0']);
@@ -209,6 +215,7 @@ export class SolverPageBaseView {
     this.mobileMoveDesc = createElement('span', {
       className: 'text-xs text-text-secondary truncate font-medium'
     }, [i18n.t('status.solveReady')]);
+    hudLeft.appendChild(this.mobilePhaseBadge);
     hudLeft.appendChild(this.mobileStepBadge);
     hudLeft.appendChild(this.mobileMoveCode);
     hudLeft.appendChild(this.mobileMoveDesc);
@@ -272,6 +279,10 @@ export class SolverPageBaseView {
       });
     }
 
+    this.lblStageHud = new LblStageHud(viewerSection, {
+      size: this.config.size || 3
+    });
+
     this.floatingCard = new FloatingSolverCard(viewerSection, {
       onReset: () => this.callbacks.onResetPlay?.(),
       onPrev: () => this.callbacks.onPlayPrev?.(),
@@ -300,6 +311,10 @@ export class SolverPageBaseView {
 
   updateCubeNet(stickerState) {
     this.cubeNet?.setState(stickerState);
+  }
+
+  updateLblStage(payload) {
+    this.lblStageHud?.update(payload);
   }
 
   setMode(mode, hasSolution) {
@@ -364,10 +379,11 @@ export class SolverPageBaseView {
 
   updateSolutionSteps(solutionMoves, solutionPhases, currentStep) {
     this._moves = solutionMoves;
+    this._phases = solutionPhases || [];
     this._currentStep = currentStep;
     this.phaseBar.setPhases(solutionPhases, solutionMoves.length, currentStep);
     this.stepsList.setSteps(solutionMoves, solutionPhases, currentStep);
-    this.floatingCard.setSteps(solutionMoves, currentStep);
+    this.floatingCard.setSteps(solutionMoves, currentStep, solutionPhases);
     this.floatingCard.show(this._currentMode === 'solve' && solutionMoves.length > 0);
     this.updateMobileSolveHud();
   }
@@ -382,23 +398,50 @@ export class SolverPageBaseView {
 
   hideSolutionView() {
     this._moves = [];
+    this._phases = [];
     this._currentStep = 0;
     this.phaseBar.setPhases([], 0, 0);
     this.stepsList.setSteps([], []);
-    this.floatingCard.setSteps([], 0);
+    this.floatingCard.setSteps([], 0, []);
     this.floatingCard.show(false);
     this.updateMobileSolveHud();
+  }
+
+  findActivePhaseForStep(step) {
+    if (!this._phases.length || !this._moves.length) return null;
+    const probeIdx = step >= this._moves.length ? this._moves.length - 1 : step;
+    for (let i = this._phases.length - 1; i >= 0; i -= 1) {
+      const p = this._phases[i];
+      const end = typeof p.endIdx === 'number'
+        ? p.endIdx
+        : (i < this._phases.length - 1 ? this._phases[i + 1].startIdx : this._moves.length);
+      if (end > p.startIdx && probeIdx >= p.startIdx) {
+        return p;
+      }
+    }
+    return this._phases[0] || null;
   }
 
   updateMobileSolveHud() {
     if (!this.mobileStepBadge) return;
     const total = this._moves.length;
     if (total === 0) {
+      this.mobilePhaseBadge?.classList.add('hidden');
       this.mobileStepBadge.textContent = '0/0';
       this.mobileMoveCode.textContent = '-';
       this.mobileMoveDesc.textContent = i18n.t('status.solveReady');
       this.mobileProgressFill.style.width = '0%';
       return;
+    }
+
+    if (this.mobilePhaseBadge) {
+      const activePhase = this.findActivePhaseForStep(this._currentStep);
+      if (activePhase) {
+        this.mobilePhaseBadge.textContent = getShortPhaseLabel(activePhase.name);
+        this.mobilePhaseBadge.classList.remove('hidden');
+      } else {
+        this.mobilePhaseBadge.classList.add('hidden');
+      }
     }
 
     this.mobileStepBadge.textContent = `${this._currentStep}/${total}`;

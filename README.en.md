@@ -7,11 +7,11 @@
 
 A client-side Rubik's Cube teaching and solving tool that runs entirely in the browser. Key features include:
 
-- 2x2 & 3x3 **LBL (Layer-by-Layer) method tutorials** with step-by-step interactive animations and an interactive phase progress bar.
+- 2x2 & 3x3 **LBL (Layer-by-Layer) Tutorials & Real-Time Stage Detection**: Features a live 3D viewport LBL Stage HUD and complete 7/3-stage progress bar that tracks your exact LBL stage both while **editing, scanning, or swipe-turning** and during **step-by-step solve playback**.
 - 2x2 **Optimal Solver** (Bidirectional BFS, God's Number ≤ 11 moves) with step-by-step animations.
 - 3x3 **Kociemba's Two-Phase Solver** (Self-developed pure JS solver, averaging ~21 moves) with step-by-step animations.
-- **Live Camera Cube Scanner**: Real-time cube contour detection and perspective grid sampling with auto-capture and per-cell manual touch correction.
-- **Apple Pro Studio 3D Rendering & Skins**: `RoundedBoxGeometry` cubies, beveled `ExtrudeGeometry` tiles, neutral studio lighting (`NeutralToneMapping` + `RoomEnvironment`), ambient state glow, and live switching between **Classic**, **Stickerless**, and **Carbon** skins.
+- **Live Camera Cube Scanner**: Multi-stage contour detection with temporal tracking (robust to handheld grips, stickerless seams, and dim lighting), full 6-face physical solvability validation, and orange suspect-corner highlighting on both the live video grid and 2D preview.
+- **Apple Pro Studio 3D Rendering & Skins**: `RoundedBoxGeometry` cubies, beveled `ExtrudeGeometry` tiles, neutral multi-point studio lighting (`NeutralToneMapping`), ambient state glow, and live switching between **Classic**, **Stickerless**, and **Carbon** skins.
 - **3D Move Direction Guides & Celebration FX**: Curved 3D directional arrows and layer rings showing the exact next turn, plus a 3D confetti & halo burst upon solving.
 - **Mobile-First Dual-Platform UX**: Swipeable thumb-zone bottom sheet, collapsed quick-paint bar, 3x3 mobile notation keypad, one-tap Flip Back view, interactive 2D Cube Net preview, and swipe-to-turn layer gestures (`Paint` / `Turn` modes).
 - **Web Audio Magnetic Sound & Haptics**: Pure Web Audio API synthesized speedcube clicks and chimes with subtle mobile vibration feedback and a header mute toggle.
@@ -69,7 +69,7 @@ The project has been fully upgraded to a modern frontend stack:
 - **Mobile-First Thumb-Zone Bottom Sheet**: Features drag-to-collapse gestures; when collapsed, Edit mode keeps a synced 6-color quick-paint dock at the bottom while Solve mode keeps the active move banner and 4-button playback dock right in thumb reach. Solving directly from Edit mode automatically transitions into Solve mode.
 - **3x3 Mobile Notation Keypad & 2D Cube Net**: Includes a toggleable move keypad (`U R F D L B`, `'`, `2`, `⌫`) for effortless formula entry on phones, plus a collapsible 2D cross net preview showing missing-sticker counts and two-way click-to-paint synchronization with the 3D cube.
 - **Studio 3D Rendering & Dual Interaction Modes**: Neutral multi-point studio lighting + `NeutralToneMapping` ensures accurate sticker color differentiation from every angle. Includes **Classic / Stickerless / Carbon** skins, one-tap **Flip Back** / **Reset View**, and **Paint** vs. **Turn** (swipe directly on stickers to turn outer layers).
-- **Visual Teaching Guides & Audio Feedback**: Interactive LBL stage progress bar (click any phase badge to jump), 3D curved move-direction arrows, 3D solved celebration particles, and Web Audio magnetic click sounds with haptic vibration and a quick mute toggle.
+- **Visual Teaching Guides, Live LBL Stage HUD & Audio Feedback**: Top-left 3D viewport LBL Stage HUD displays the active stage, segmented progress bar, and stage goal (piece completion count in Edit/Turn/Scan mode; in-stage step counter during LBL playback). Paired with a complete 7/3-stage clickable progress bar (marking pre-solved stages with `✓`), active phase chips on the desktop floating HUD and mobile collapsed dock, 3D curved move-direction arrows, 3D solved celebration particles, and Web Audio magnetic click sounds with haptic vibration and a quick mute toggle.
 - **Accessibility & Keyboard Navigation**: Full WAI-ARIA semantics (`radiogroup`, `tablist`, `role="status"` / `aria-live="polite"`), expanded touch targets ($\ge 44\text{px}$), global `:focus-visible` rings, and keyboard playback shortcuts (`Space`, `←`, `→`).
 
 ---
@@ -149,7 +149,7 @@ This layout allows algorithms and rendering details to be updated independently,
 
 ## Development & Getting Started
 
-Ensure you have [Node.js](https://nodejs.org/) installed (v20+ LTS recommended).
+Ensure you have [Node.js](https://nodejs.org/) installed (v24+ LTS recommended).
 
 ```bash
 # 1. Install dependencies
@@ -189,6 +189,8 @@ npm run test:e2e:ui   # Run E2E tests with Playwright UI
 - **Two-Phase cubie properties** (rotation transitions, move cancellations).
 - **Two-Phase coordinate maps** (get/set consistency for Twist, Flip, UDSlice, CornerPerm, EdgePerm, UDSlicePerm).
 - **Two-Phase physical solvability validation** (group theory parity checks, corner twist and edge flip conservation, invalid state rejection).
+- **Real-time LBL stage detection** (all 7 stages for 3x3, all 3 stages for 2x2, monotonic solver-phase consistency, and invalid-state handling).
+- **Camera contour detection & color classification** (handheld grips, stickerless seams, dim/blurry frames, temporal tracking, non-cube rejection, and suspect corner mapping).
 
 #### Smoke Tests
 - Runs 50 random scrambles through both LBL and Kociemba solvers (for 3x3) and LBL/Optimal solvers (for 2x2).
@@ -197,7 +199,7 @@ npm run test:e2e:ui   # Run E2E tests with Playwright UI
 - Validates phase boundaries and move length consistency.
 
 #### E2E Tests (Playwright)
-- Covers 30 end-to-end test cases across both desktop (`chromium-desktop` 1280×800) and mobile (`chromium-mobile` 390×844) viewports.
+- Covers 36 end-to-end test cases across both desktop (`chromium-desktop` 1280×800) and mobile (`chromium-mobile` 390×844) viewports (including 2x2/3x3 solver flows, camera scanning & orange suspect-corner highlighting, live LBL stage HUD, and non-overlap layout checks).
 - Verifies homepage navigation & language/theme toggles, 2x2 & 3x3 solving and playback, 3x3 notation keypad, mobile bottom-sheet collapse & synced quick-paint bar, 2D Cube Net, skin selector, flip view, sound toggle, phase progress bar, and fake-camera contour scanning.
 
 ---

@@ -228,5 +228,50 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
     }
 
     await expect(page.locator('#controlPanel button:has-text("第一層"), #controlPanel button:has-text("Layer 1")')).toBeVisible();
+
+    // LBL Stage HUD should be visible in 3D viewport and not overlap #fpsCounter
+    const stageHud = page.locator('#lblStageHud');
+    await expect(stageHud).toBeVisible();
+    await expect(stageHud).toContainText(/LBL\s+\d\/3/);
+
+    const hudBox = await stageHud.boundingBox();
+    const fpsBox = await page.locator('#fpsCounter').boundingBox();
+    expect(hudBox && fpsBox).toBeTruthy();
+    const hudOverlapsFps = !(
+      hudBox.x + hudBox.width <= fpsBox.x ||
+      fpsBox.x + fpsBox.width <= hudBox.x ||
+      hudBox.y + hudBox.height <= fpsBox.y ||
+      fpsBox.y + fpsBox.height <= hudBox.y
+    );
+    expect(hudOverlapsFps).toBe(false);
+  });
+
+  test('3x3 LBL Stage HUD should detect live stage in edit mode and track playback stages', async ({ page }) => {
+    await page.goto('/three-by-three.html');
+    const stageHud = page.locator('#lblStageHud');
+
+    // Starts solved -> shows 7/7 solved badge
+    await expect(stageHud).toBeVisible();
+    await expect(stageHud).toContainText(/7\/7/);
+
+    // Apply a move sequence that leaves only Stage 3 (Middle Edges) unsolved
+    const formulaInput = page.locator('#scrambleInput');
+    await formulaInput.fill("D' R' D R D F D' F'");
+    await page.locator('button:has([data-i18n="common.applyFormula"])').click();
+
+    await expect(stageHud).toContainText(/LBL\s+3\/7/);
+    await expect(stageHud).toContainText(/中層稜塊|Middle Edges/);
+
+    // Solve with LBL -> HUD shows stage step counter and PhaseProgressBar shows all 7 stages (including pre-solved Cross & Corners)
+    await page.locator('button:has([data-i18n="common.solve"])').click();
+    await expect(page.locator('.statusBar p')).toHaveText(/LBL/);
+    await expect(stageHud).toContainText(/本階段|Stage\s+\d+\/\d+/);
+
+    const isMobile = test.info().project.name.includes('mobile');
+    if (isMobile) {
+      await page.locator('#togglePanelBtn').click();
+    }
+    await expect(page.locator('#controlPanel button:has-text("✓ 白十字"), #controlPanel button:has-text("✓ Cross")')).toBeVisible();
+    await expect(page.locator('#controlPanel button:has-text("✓ 白角"), #controlPanel button:has-text("✓ Corners")')).toBeVisible();
   });
 });

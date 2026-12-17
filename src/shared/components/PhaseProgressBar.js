@@ -19,10 +19,33 @@ const SHORT_PHASE_KEYS = {
   '最速解還原步驟': 'phases.short_optimal_3x3'
 };
 
+const FULL_LBL_PHASE_NAMES = {
+  2: [
+    '第一階段：復原第一層',
+    '第二階段：對齊底面方向 (OLL)',
+    '第三階段：調整底層位置 (PLL)'
+  ],
+  3: [
+    '第一層：白色十字',
+    '第一層：白色角塊',
+    '第二層：中層稜塊',
+    '第三層：黃十字定向',
+    '第三層：黃角定向',
+    '第三層：頂角置換',
+    '第三層：頂稜置換'
+  ]
+};
+
+export function getShortPhaseLabel(phaseName) {
+  const key = SHORT_PHASE_KEYS[phaseName];
+  return key ? i18n.t(key) : phaseName;
+}
+
 export class PhaseProgressBar {
   constructor(container, options = {}) {
     this.container = container;
-    this.options = options; // onPhaseClick
+    this.options = options; // onPhaseClick, size
+    this.size = options.size || 3;
     this.phases = [];
     this.totalMoves = 0;
     this.currentStep = 0;
@@ -50,6 +73,42 @@ export class PhaseProgressBar {
     this.updateStates();
   }
 
+  buildDisplayPhases() {
+    if (!this.phases.length) return [];
+
+    // Compute exact [startIdx, endIdx) for each returned phase
+    const computed = this.phases.map((phase, idx) => {
+      const endIdx = typeof phase.endIdx === 'number'
+        ? phase.endIdx
+        : (idx < this.phases.length - 1 ? this.phases[idx + 1].startIdx : this.totalMoves);
+      return { name: phase.name, startIdx: phase.startIdx, endIdx };
+    });
+
+    const canonicalNames = FULL_LBL_PHASE_NAMES[this.size] || [];
+    const isLblSolution = computed.some((p) => canonicalNames.includes(p.name));
+    if (!isLblSolution) {
+      return computed.map((p) => ({ ...p, preSolved: false }));
+    }
+
+    // Show the complete canonical LBL timeline (all 7 or 3 stages), marking 0-move stages as already completed
+    const byName = new Map();
+    for (const p of computed) {
+      if (p.endIdx > p.startIdx) {
+        byName.set(p.name, p);
+      }
+    }
+
+    let runningIdx = 0;
+    return canonicalNames.map((name) => {
+      const found = byName.get(name);
+      if (found) {
+        runningIdx = found.endIdx;
+        return { ...found, preSolved: false };
+      }
+      return { name, startIdx: runningIdx, endIdx: runningIdx, preSolved: true };
+    });
+  }
+
   renderPills() {
     this.wrapper.innerHTML = '';
     this.pills = [];
@@ -61,20 +120,22 @@ export class PhaseProgressBar {
 
     this.wrapper.classList.remove('hidden');
 
-    this.phases.forEach((phase, idx) => {
-      const nextStart = idx < this.phases.length - 1
-        ? this.phases[idx + 1].startIdx
-        : this.totalMoves;
-      const key = SHORT_PHASE_KEYS[phase.name];
-      const label = key ? i18n.t(key) : phase.name;
-
+    const displayPhases = this.buildDisplayPhases();
+    displayPhases.forEach((phase) => {
+      const label = getShortPhaseLabel(phase.name);
       const btn = createElement('button', {
         type: 'button',
         className: 'px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all whitespace-nowrap cursor-pointer shrink-0',
         onclick: () => this.options.onPhaseClick?.(phase.startIdx)
       }, [label]);
 
-      this.pills.push({ btn, startIdx: phase.startIdx, endIdx: nextStart, label });
+      this.pills.push({
+        btn,
+        startIdx: phase.startIdx,
+        endIdx: phase.endIdx,
+        preSolved: phase.preSolved,
+        label
+      });
       this.wrapper.appendChild(btn);
     });
 
@@ -83,9 +144,9 @@ export class PhaseProgressBar {
 
   updateStates() {
     if (!this.pills.length) return;
-    this.pills.forEach(({ btn, startIdx, endIdx, label }) => {
-      const done = this.currentStep >= endIdx;
-      const active = !done && this.currentStep >= startIdx;
+    this.pills.forEach(({ btn, startIdx, endIdx, preSolved, label }) => {
+      const done = (preSolved && this.currentStep >= startIdx) || (!preSolved && this.currentStep >= endIdx);
+      const active = !preSolved && !done && this.currentStep >= startIdx;
 
       btn.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all whitespace-nowrap cursor-pointer shrink-0';
       if (done) {
