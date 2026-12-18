@@ -497,16 +497,13 @@ export function validateScannedCube(size, faceColorsMap) {
   if (size === 2) {
     const decoded = decode2x2FromStickers(stickerState);
     if (!decoded.ok) {
-      let suspectCorners = decoded.twistedCorners || [];
-      if (suspectCorners.length === 0 && decoded.message) {
-        const cornerMatch = decoded.message.match(/角塊\s+([URFDLB]{3})/);
-        if (cornerMatch) suspectCorners = [cornerMatch[1]];
-      }
       return {
         ok: false,
         code: "INVALID_STATE",
+        errorCode: decoded.errorCode,
+        errorParams: decoded.errorParams,
         message: decoded.message,
-        twistedCorners: suspectCorners
+        twistedCorners: decoded.twistedCorners || []
       };
     }
     return { ok: true, code: "OK" };
@@ -518,6 +515,8 @@ export function validateScannedCube(size, faceColorsMap) {
     return {
       ok: false,
       code: "INVALID_STATE",
+      errorCode: decoded.errorCode,
+      errorParams: decoded.errorParams,
       message: decoded.message,
       twistedCorners: []
     };
@@ -529,17 +528,13 @@ export function validateScannedCube(size, faceColorsMap) {
     cubie = facelets54ToCubieCube(faceletStr);
   } catch (err) {
     const msg = err?.message || "Invalid piece";
-    let suspectCorners = [];
-    const posMatch = msg.match(/Invalid corner at position (\d+)/);
-    if (posMatch) {
-      const idx = Number(posMatch[1]);
-      if (CORNER_NAMES[idx]) suspectCorners = [CORNER_NAMES[idx]];
-    }
     return {
       ok: false,
       code: "INVALID_PIECE",
+      errorCode: err?.errorCode,
+      errorParams: err?.errorParams,
       message: msg,
-      twistedCorners: suspectCorners
+      twistedCorners: err?.twistedCorners || []
     };
   }
 
@@ -548,6 +543,8 @@ export function validateScannedCube(size, faceColorsMap) {
     return {
       ok: false,
       code: "UNSOLVABLE",
+      errorCode: verified.errorCode,
+      errorParams: verified.errorParams,
       message: verified.error,
       twistedCorners: verified.twistedCorners || []
     };

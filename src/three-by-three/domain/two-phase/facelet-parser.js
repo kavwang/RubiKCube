@@ -120,7 +120,10 @@ export function facelets54ToCubieCube(facelets) {
     }
 
     if (!found) {
-      throw new Error(`Invalid corner at position ${pos}: ${c0}${c1}${c2}`);
+      const err = new Error(`Invalid corner at position ${pos}: ${c0}${c1}${c2}`);
+      err.errorCode = "INVALID_CORNER_PIECE";
+      if (CORNER_COLORS[pos]) err.twistedCorners = [CORNER_COLORS[pos]];
+      throw err;
     }
   }
 
@@ -151,7 +154,9 @@ export function facelets54ToCubieCube(facelets) {
     }
 
     if (!found) {
-      throw new Error(`Invalid edge at position ${pos}: ${c0}${c1}`);
+      const err = new Error(`Invalid edge at position ${pos}: ${c0}${c1}`);
+      err.errorCode = "INVALID_EDGE_PIECE";
+      throw err;
     }
   }
 

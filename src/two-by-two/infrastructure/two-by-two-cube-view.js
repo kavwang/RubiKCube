@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { LAYER_COORD, MOVE_FACE } from "../config/two-by-two-constants.js";
+import { makeSolvedStickerState } from "../domain/two-by-two-cube-state.js";
+import { moveTokenToId } from "../domain/two-by-two-moves.js";
 import { BaseCubeView, normalToWorldFace } from "../../shared/infrastructure/base-cube-view.js";
 import {
   SKIN_CONFIG,
@@ -37,6 +39,7 @@ export class CubeView extends BaseCubeView {
       shadowY: -1.45,
       shadowSize: 3.6,
       guideRadius: 1.78,
+      labelDistance: 1.78,
       layerSpacing: LAYER_COORD
     });
     this.corners = corners;
@@ -57,7 +60,15 @@ export class CubeView extends BaseCubeView {
   }
 
   getHighlightableCorners() {
-    return this.cubies.map((c) => ({ cornerName: c.corner, bodyMat: c.bodyMat }));
+    return this.cubies.map((c) => {
+      const rx = Math.round(c.mesh.position.x / LAYER_COORD);
+      const ry = Math.round(c.mesh.position.y / LAYER_COORD);
+      const rz = Math.round(c.mesh.position.z / LAYER_COORD);
+      return {
+        cornerName: COORD_TO_CORNER[`${rx},${ry},${rz}`] || c.corner,
+        bodyMat: c.bodyMat
+      };
+    });
   }
 
   buildCubeFromState(stickerState) {
@@ -222,7 +233,19 @@ export class CubeView extends BaseCubeView {
     this.render();
   }
 
-  _getMoveSpec(moveId) {
+  resetToSolved() {
+    this.clearHighlights();
+    this.resetRootRotation();
+    if (this.cubies.length === 8) {
+      this.resetCubieTransforms();
+      this.setStickerState(makeSolvedStickerState());
+    } else {
+      this.buildCubeFromState(makeSolvedStickerState());
+    }
+  }
+
+  _getMoveSpec(move) {
+    const moveId = typeof move === "number" ? move : moveTokenToId(move);
     const face = MOVE_FACE[Math.floor(moveId / 3)];
     const turns = moveId % 3 === 0 ? 1 : moveId % 3 === 1 ? 2 : -1;
     const spec = {

@@ -921,8 +921,8 @@ export class CameraScannerModal {
         this.validationBanner.classList.add("bg-white/5", "border-white/15", "text-white/75");
       } else {
         const translatedReason = this.size === 3
-          ? translateDomainError3x3(validation.message, validation)
-          : translateDomainError2x2(validation.message);
+          ? translateDomainError3x3(validation)
+          : translateDomainError2x2(validation);
         this.validationBanner.textContent = i18n.t("camera.validationInvalid", { reason: translatedReason });
         this.validationBanner.classList.add("bg-red-500/15", "border-red-400/50", "text-red-200");
       }

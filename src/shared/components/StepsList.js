@@ -1,6 +1,6 @@
 import { createElement } from '../utils/dom-helpers.js';
 import i18n from '../../i18n/i18n.js';
-import { describeMove } from '../utils/move-description.js';
+import { describeMove, moveToText } from '../utils/move-description.js';
 
 const PHASE_KEYS = {
   // 2x2 LBL
@@ -8,7 +8,7 @@ const PHASE_KEYS = {
   "第二階段：對齊底面方向 (OLL)": "phases.lbl_2x2_p2",
   "第三階段：調整底層位置 (PLL)": "phases.lbl_2x2_p3",
   "雙向尋優最速解": "phases.optimal_2x2",
-  
+
   // 3x3 LBL
   "第一層：白色十字": "phases.lbl_3x3_p1",
   "第一層：白色角塊": "phases.lbl_3x3_p2",
@@ -17,19 +17,73 @@ const PHASE_KEYS = {
   "第三層：黃角定向": "phases.lbl_3x3_p5",
   "第三層：頂角置換": "phases.lbl_3x3_p6",
   "第三層：頂稜置換": "phases.lbl_3x3_p7",
-  
+
   // 3x3 Kociemba
   "雙向最速解還原步驟": "phases.optimal_3x3",
   "最速解還原步驟": "phases.optimal_3x3"
 };
 
+const KNOWN_TRIGGERS = [
+  { seq: ["R", "U", "R'", "U'"], label: "R U R' U'" },
+  { seq: ["R'", "D'", "R", "D"], label: "R' D' R D" },
+  { seq: ["R", "U", "R'", "U", "R", "U2", "R'"], labelKey: "algorithms.sune" },
+  { seq: ["R'", "D2", "R", "D", "R'", "D", "R"], labelKey: "algorithms.antisune" },
+  { seq: ["F", "R", "U", "R'", "U'", "F'"], label: "F (R U R' U') F'" },
+  { seq: ["R", "U", "R'", "U'", "R'", "F", "R2", "U'", "R'", "U'", "R", "U", "R'", "F'"], labelKey: "algorithms.adjacent" }
+];
+
+function getPhaseDisplayInfo(phase) {
+  if (phase?.id) {
+    const title = i18n.t(`phases.${phase.id}`);
+    const goalKey = phase.id.startsWith('lbl_') ? `lblStage.goal_${phase.id.slice(4)}` : null;
+    const goal = goalKey ? i18n.t(goalKey) : '';
+    return { title, goal: goal !== goalKey ? goal : '' };
+  }
+  const key = PHASE_KEYS[phase?.name];
+  const title = key ? i18n.t(key) : (phase?.name || '');
+  const goalKey = key && key.startsWith('phases.lbl_') ? `lblStage.goal_${key.slice('phases.lbl_'.length)}` : null;
+  const goal = goalKey ? i18n.t(goalKey) : '';
+  return { title, goal: goal !== goalKey ? goal : '' };
+}
+
+function detectTriggersInMoves(moves) {
+  const tokens = moves.map((m) => (typeof m === 'number' ? moveToText(m) : m));
+  const badges = new Map();
+  let i = 0;
+  while (i < tokens.length) {
+    let matched = null;
+    for (const trig of KNOWN_TRIGGERS) {
+      if (i + trig.seq.length > tokens.length) continue;
+      let ok = true;
+      for (let j = 0; j < trig.seq.length; j += 1) {
+        if (tokens[i + j] !== trig.seq[j]) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) {
+        matched = trig;
+        break;
+      }
+    }
+    if (matched) {
+      badges.set(i, matched);
+      i += matched.seq.length;
+    } else {
+      i += 1;
+    }
+  }
+  return badges;
+}
+
 export class StepsList {
   constructor(container, options = {}) {
     this.container = container;
-    this.options = options; // onStepClick
+    this.options = options; // onStepClick, onSpeedToggle, speed
     this.moves = [];
     this.phases = [];
     this.currentStep = 0;
+    this.speed = options.speed || 1;
     this.stepElements = [];
     this.init();
   }
@@ -51,13 +105,22 @@ export class StepsList {
     this.updateActiveStep();
   }
 
+  setSpeed(speed) {
+    this.speed = speed;
+    if (this.speedBtn) {
+      this.speedBtn.textContent = `${speed}×`;
+      this.speedBtn.title = i18n.t('common.playbackSpeed');
+      this.speedBtn.setAttribute('aria-label', `${i18n.t('common.playbackSpeed')}: ${speed}×`);
+    }
+  }
+
   render() {
     this.wrapper = createElement('div', {
       className: 'flex flex-col gap-2 w-full flex-1 min-h-0 overflow-hidden'
     });
 
     const header = createElement('div', {
-      className: 'flex items-center justify-between shrink-0'
+      className: 'flex items-center justify-between gap-2 shrink-0'
     });
 
     const title = createElement('h3', {
@@ -67,12 +130,27 @@ export class StepsList {
       i18n.t('common.stepsTitle')
     ]);
 
+    const rightMeta = createElement('div', {
+      className: 'flex items-center gap-1.5 shrink-0'
+    });
+
+    this.speedBtn = createElement('button', {
+      type: 'button',
+      'data-speed-btn': 'true',
+      className: 'px-2 py-0.5 text-[11px] font-mono font-bold rounded-full border border-border-primary bg-black/5 dark:bg-white/10 text-text-primary hover:border-accent-blue/40 cursor-pointer transition-colors tabular-nums',
+      title: i18n.t('common.playbackSpeed'),
+      'aria-label': `${i18n.t('common.playbackSpeed')}: ${this.speed}×`,
+      onclick: () => this.options.onSpeedToggle?.()
+    }, [`${this.speed}×`]);
+
     this.counter = createElement('span', {
       className: 'text-xs font-semibold px-2 py-0.5 bg-accent-blue/10 text-accent-blue rounded-full tabular-nums'
     }, ['0 / 0']);
 
+    rightMeta.appendChild(this.speedBtn);
+    rightMeta.appendChild(this.counter);
     header.appendChild(title);
-    header.appendChild(this.counter);
+    header.appendChild(rightMeta);
     this.wrapper.appendChild(header);
 
     // List container
@@ -131,24 +209,39 @@ export class StepsList {
     this.listEl.classList.remove('hidden');
     this.counter.textContent = `${this.currentStep} / ${this.moves.length}`;
 
+    const triggerBadges = detectTriggersInMoves(this.moves);
+
     this.moves.forEach((move, idx) => {
       // Check if this index starts a new phase
       const currentPhase = this.phases.find(p => p.startIdx === idx);
       if (currentPhase) {
-        const phaseName = PHASE_KEYS[currentPhase.name] 
-          ? i18n.t(PHASE_KEYS[currentPhase.name]) 
-          : currentPhase.name;
-
-        const header = createElement('div', {
-          className: 'text-[11px] font-bold text-accent-blue uppercase tracking-wider mt-2.5 mb-1 px-2.5 border-l-2 border-accent-blue'
-        }, [phaseName]);
-        this.listEl.appendChild(header);
+        const { title: phaseName, goal: phaseGoal } = getPhaseDisplayInfo(currentPhase);
+        const phaseHeader = createElement('div', {
+          className: 'mt-2.5 mb-1 px-2.5 border-l-2 border-accent-blue flex flex-col gap-0.5'
+        }, [
+          createElement('div', {
+            className: 'text-[11px] font-bold text-accent-blue uppercase tracking-wider'
+          }, [phaseName]),
+          phaseGoal
+            ? createElement('div', {
+                className: 'text-[10.5px] text-text-secondary leading-snug'
+              }, [phaseGoal])
+            : null
+        ].filter(Boolean));
+        this.listEl.appendChild(phaseHeader);
       }
 
       const desc = describeMove(move, i18n);
       const spaceIdx = desc.indexOf(' ');
       const token = spaceIdx !== -1 ? desc.slice(0, spaceIdx) : desc;
       const detail = spaceIdx !== -1 ? desc.slice(spaceIdx + 1).replace(/^\(|\)$/g, '') : '';
+
+      const trig = triggerBadges.get(idx);
+      const trigTag = trig
+        ? createElement('span', {
+            className: 'px-1.5 py-0.5 rounded text-[9.5px] font-semibold bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 shrink-0 max-w-[115px] truncate'
+          }, [trig.labelKey ? i18n.t(trig.labelKey) : trig.label])
+        : null;
 
       const nextTag = createElement('span', {
         className: 'hidden px-1.5 py-0.5 rounded text-[10px] font-bold bg-accent-blue/15 text-accent-blue shrink-0'
@@ -168,8 +261,10 @@ export class StepsList {
         createElement('span', {
           className: 'flex-1 truncate text-text-secondary'
         }, [detail]),
+        trigTag,
         nextTag
-      ]);
+      ].filter(Boolean));
+
       const li = createElement('li', {
         className: 'rounded-xl transition-all duration-200 hover:bg-black/10 dark:hover:bg-white/10 text-text-secondary border border-transparent'
       }, [btn]);
@@ -220,7 +315,7 @@ export class StepsList {
   }
 
   updateUI() {
-    // Rerender list to apply new translations
+    this.setSpeed(this.speed);
     this.renderList();
   }
 }

@@ -26,9 +26,14 @@ export class SolverPageBaseView {
     this._moves = [];
     this._phases = [];
     this._currentStep = 0;
+    this._playbackSpeed = config.initialSpeed || 1;
+    this._faceLabelsVisible = Boolean(config.initialFaceLabels);
 
     this.setupUI();
-    i18n.onLanguageChange(() => this.updateMobileSolveHud());
+    i18n.onLanguageChange(() => {
+      this.updateMobileSolveHud();
+      this.updateFaceLabelsButton();
+    });
   }
 
   setupUI() {
@@ -66,13 +71,27 @@ export class SolverPageBaseView {
       className: 'flex flex-col gap-2.5 w-full'
     });
 
-    // Section 1: Quick Input (Scan + Random + Scramble Formula)
-    this.editPanelEl.appendChild(
+    // Section 1: Quick Input header + compact Share link button (0px extra vertical height)
+    const inputHeaderRow = createElement('div', {
+      className: 'flex items-center justify-between gap-2 px-0.5'
+    }, [
       createElement('div', {
-        className: 'text-[11px] font-semibold text-text-secondary tracking-wider uppercase px-0.5 leading-none',
+        className: 'text-[11px] font-semibold text-text-secondary tracking-wider uppercase leading-none',
         'data-i18n': 'common.sectionInput'
-      }, [i18n.t('common.sectionInput')])
-    );
+      }, [i18n.t('common.sectionInput')]),
+      (this.shareBtn = createElement('button', {
+        id: 'shareStateBtn',
+        type: 'button',
+        className: 'inline-flex items-center gap-1 h-6 px-2 rounded-md text-[11px] font-semibold text-accent-blue bg-accent-blue/10 hover:bg-accent-blue/15 border border-accent-blue/25 cursor-pointer transition-colors shrink-0',
+        title: i18n.t('common.shareLink'),
+        'data-i18n-title': 'common.shareLink',
+        onclick: () => this.callbacks.onShareState?.()
+      }, [
+        this.createShareIcon(),
+        createElement('span', { 'data-i18n': 'common.shareLink' }, [i18n.t('common.shareLink')])
+      ]))
+    ]);
+    this.editPanelEl.appendChild(inputHeaderRow);
 
     const primaryActionsRow = createElement('div', {
       className: 'grid grid-cols-2 gap-2 w-full'
@@ -107,16 +126,52 @@ export class SolverPageBaseView {
       });
     }
 
-    // Section 2: Manual Edit (Tool Mode + Turn Hint + Palette + Reset/Clear + 2D Net)
+    // Section 2: Manual Edit header + compact Undo / Redo buttons
     this.editPanelEl.appendChild(
       createElement('div', { className: 'h-px bg-border-primary/80 my-0.5' })
     );
-    this.editPanelEl.appendChild(
+
+    const manualHeaderRow = createElement('div', {
+      className: 'flex items-center justify-between gap-2 px-0.5'
+    });
+    manualHeaderRow.appendChild(
       createElement('div', {
-        className: 'text-[11px] font-semibold text-text-secondary tracking-wider uppercase px-0.5 leading-none',
+        className: 'text-[11px] font-semibold text-text-secondary tracking-wider uppercase leading-none',
         'data-i18n': 'common.sectionManual'
       }, [i18n.t('common.sectionManual')])
     );
+
+    const undoRedoGroup = createElement('div', {
+      className: 'flex items-center gap-1 shrink-0'
+    });
+    this.undoBtn = createElement('button', {
+      id: 'undoEditBtn',
+      type: 'button',
+      disabled: true,
+      className: 'inline-flex items-center gap-1 h-6 px-2 rounded-md text-[11px] font-medium border border-border-primary bg-black/5 dark:bg-white/10 text-text-primary disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors',
+      title: i18n.t('common.undo'),
+      'data-i18n-title': 'common.undo',
+      onclick: () => this.callbacks.onUndo?.()
+    }, [
+      createElement('span', { 'aria-hidden': 'true' }, ['↶']),
+      createElement('span', { 'data-i18n': 'common.undo' }, [i18n.t('common.undo')])
+    ]);
+    this.redoBtn = createElement('button', {
+      id: 'redoEditBtn',
+      type: 'button',
+      disabled: true,
+      className: 'inline-flex items-center gap-1 h-6 px-2 rounded-md text-[11px] font-medium border border-border-primary bg-black/5 dark:bg-white/10 text-text-primary disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors',
+      title: i18n.t('common.redo'),
+      'data-i18n-title': 'common.redo',
+      onclick: () => this.callbacks.onRedo?.()
+    }, [
+      createElement('span', { 'aria-hidden': 'true' }, ['↷']),
+      createElement('span', { 'data-i18n': 'common.redo' }, [i18n.t('common.redo')])
+    ]);
+    undoRedoGroup.appendChild(this.undoBtn);
+    undoRedoGroup.appendChild(this.redoBtn);
+    manualHeaderRow.appendChild(undoRedoGroup);
+    this.editPanelEl.appendChild(manualHeaderRow);
 
     // Interaction Tool Mode (Paint vs Swipe-Turn Layer)
     this.toolControl = new SegmentedControl(this.editPanelEl, {
@@ -206,7 +261,9 @@ export class SolverPageBaseView {
     });
 
     this.stepsList = new StepsList(this.solvePanelEl, {
-      onStepClick: (stepIdx) => this.callbacks.onJumpToStep?.(stepIdx)
+      speed: this._playbackSpeed,
+      onStepClick: (stepIdx) => this.callbacks.onJumpToStep?.(stepIdx),
+      onSpeedToggle: () => this.callbacks.onSpeedToggle?.()
     });
 
     this.panel.appendChild(this.solvePanelEl);
@@ -247,7 +304,18 @@ export class SolverPageBaseView {
     hudLeft.appendChild(this.mobileStepBadge);
     hudLeft.appendChild(this.mobileMoveCode);
     hudLeft.appendChild(this.mobileMoveDesc);
+
+    this.mobileSpeedBtn = createElement('button', {
+      type: 'button',
+      'data-speed-btn': 'true',
+      className: 'px-2 py-0.5 text-[11px] font-mono font-bold rounded-md border border-border-primary bg-black/5 dark:bg-white/10 text-text-primary cursor-pointer shrink-0 tabular-nums',
+      title: i18n.t('common.playbackSpeed'),
+      'aria-label': `${i18n.t('common.playbackSpeed')}: ${this._playbackSpeed}×`,
+      onclick: () => this.callbacks.onSpeedToggle?.()
+    }, [`${this._playbackSpeed}×`]);
+
     hudRow.appendChild(hudLeft);
+    hudRow.appendChild(this.mobileSpeedBtn);
 
     const mobileProgressTrack = createElement('div', {
       className: 'w-full h-[3px] rounded-full bg-black/10 dark:bg-white/10 overflow-hidden'
@@ -310,7 +378,7 @@ export class SolverPageBaseView {
     this.playbackControls.show(false);
     this.syncFooterVisibility();
 
-    // --- 3D Viewport Toolbar (Flip Back + Reset View + Skin Popover + Debug FPS) & Desktop HUD ---
+    // --- 3D Viewport Toolbar (Flip Back + Reset View + Face Labels + Skin Popover + Debug FPS) & Desktop HUD ---
     const viewerEl = byId('viewer', this.doc);
     const viewerSection = viewerEl.parentElement;
     const viewportToolbarEl = byId('viewportToolbar', this.doc);
@@ -323,6 +391,27 @@ export class SolverPageBaseView {
     }
 
     if (viewportToolbarEl) {
+      this.faceLabelsBtn = createElement('button', {
+        id: 'faceLabelsBtn',
+        type: 'button',
+        className: 'btn-apple touch-target-expand w-9 h-9 sm:w-auto sm:h-8 px-0 sm:px-2.5 justify-center text-[11px] font-semibold rounded-xl sm:rounded-lg border border-border-primary bg-surface-panel/75 backdrop-blur-md flex items-center gap-1 shadow-sm',
+        'aria-pressed': String(this._faceLabelsVisible),
+        'data-i18n-title': 'common.faceLabels',
+        title: i18n.t('common.faceLabels'),
+        onclick: () => this.callbacks.onFaceLabelsToggle?.()
+      }, [
+        this.createLabelsIcon(),
+        createElement('span', { className: 'sr-only sm:not-sr-only', 'data-i18n': 'common.faceLabels' }, [
+          i18n.t('common.faceLabels')
+        ])
+      ]);
+      if (fpsCounterEl && fpsCounterEl.parentNode === viewportToolbarEl) {
+        viewportToolbarEl.insertBefore(this.faceLabelsBtn, fpsCounterEl);
+      } else {
+        viewportToolbarEl.appendChild(this.faceLabelsBtn);
+      }
+      this.updateFaceLabelsButton();
+
       this.skinSelector = new SkinSelector(viewportToolbarEl, {
         activeSkin: getSavedSkin(),
         insertBeforeEl: fpsCounterEl,
@@ -351,11 +440,42 @@ export class SolverPageBaseView {
     });
 
     this.floatingCard = new FloatingSolverCard(viewerSection, {
+      speed: this._playbackSpeed,
       onReset: () => this.callbacks.onResetPlay?.(),
       onPrev: () => this.callbacks.onPlayPrev?.(),
       onNext: () => this.callbacks.onPlayNext?.(),
-      onAutoToggle: () => this.callbacks.onAutoPlayToggle?.()
+      onAutoToggle: () => this.callbacks.onAutoPlayToggle?.(),
+      onSpeedToggle: () => this.callbacks.onSpeedToggle?.()
     });
+  }
+
+  setFaceLabelsVisible(visible) {
+    this._faceLabelsVisible = Boolean(visible);
+    this.updateFaceLabelsButton();
+  }
+
+  updateFaceLabelsButton() {
+    if (!this.faceLabelsBtn) return;
+    this.faceLabelsBtn.setAttribute('aria-pressed', this._faceLabelsVisible ? 'true' : 'false');
+    this.faceLabelsBtn.classList.toggle('bg-accent-blue/20', this._faceLabelsVisible);
+    this.faceLabelsBtn.classList.toggle('text-accent-blue', this._faceLabelsVisible);
+    this.faceLabelsBtn.classList.toggle('border-accent-blue/40', this._faceLabelsVisible);
+  }
+
+  setPlaybackSpeed(speed) {
+    this._playbackSpeed = speed;
+    this.stepsList?.setSpeed(speed);
+    this.floatingCard?.setSpeed(speed);
+    if (this.mobileSpeedBtn) {
+      this.mobileSpeedBtn.textContent = `${speed}×`;
+      this.mobileSpeedBtn.title = i18n.t('common.playbackSpeed');
+      this.mobileSpeedBtn.setAttribute('aria-label', `${i18n.t('common.playbackSpeed')}: ${speed}×`);
+    }
+  }
+
+  setUndoRedoState(canUndo, canRedo) {
+    if (this.undoBtn) this.undoBtn.disabled = !canUndo;
+    if (this.redoBtn) this.redoBtn.disabled = !canRedo;
   }
 
   setSolverMethod(method) {
@@ -442,7 +562,7 @@ export class SolverPageBaseView {
   updateControlsState(animationBusy, hasSolution, playing, currentStep) {
     this._hasSolution = Boolean(hasSolution);
     const elementsToDisable = [
-      this.cameraScanBtn, this.randomBtn, this.fillSolvedBtn, this.clearBtn, this.solveBtn, this.backToEditBtn
+      this.cameraScanBtn, this.randomBtn, this.fillSolvedBtn, this.clearBtn, this.solveBtn, this.backToEditBtn, this.shareBtn
     ];
     elementsToDisable.forEach((el) => {
       if (el) el.disabled = animationBusy;
@@ -515,6 +635,12 @@ export class SolverPageBaseView {
 
   updateMobileSolveHud() {
     if (!this.mobileStepBadge) return;
+    if (this.mobileSpeedBtn) {
+      this.mobileSpeedBtn.textContent = `${this._playbackSpeed}×`;
+      this.mobileSpeedBtn.title = i18n.t('common.playbackSpeed');
+      this.mobileSpeedBtn.setAttribute('aria-label', `${i18n.t('common.playbackSpeed')}: ${this._playbackSpeed}×`);
+    }
+
     const total = this._moves.length;
     if (total === 0) {
       this.mobilePhaseBadge?.classList.add('hidden');
@@ -529,7 +655,7 @@ export class SolverPageBaseView {
     if (this.mobilePhaseBadge) {
       const activePhase = this.findActivePhaseForStep(this._currentStep);
       if (activePhase) {
-        this.mobilePhaseBadge.textContent = getShortPhaseLabel(activePhase.name);
+        this.mobilePhaseBadge.textContent = getShortPhaseLabel(activePhase);
         this.mobilePhaseBadge.classList.remove('hidden');
       } else {
         this.mobilePhaseBadge.classList.add('hidden');
@@ -578,6 +704,38 @@ export class SolverPageBaseView {
     path.setAttribute('stroke-linecap', 'round');
     path.setAttribute('stroke-linejoin', 'round');
     path.setAttribute('d', 'M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316zM16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z');
+    svg.appendChild(path);
+    return svg;
+  }
+
+  createShareIcon() {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('class', 'w-3 h-3 shrink-0');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('d', 'M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244');
+    svg.appendChild(path);
+    return svg;
+  }
+
+  createLabelsIcon() {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('class', 'w-3.5 h-3.5 shrink-0');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('d', 'M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3zM6 6h.008v.008H6V6z');
     svg.appendChild(path);
     return svg;
   }

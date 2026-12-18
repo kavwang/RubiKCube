@@ -92,3 +92,9 @@ html, body {
 .studio-aura[data-state="solved"] {
   background: radial-gradient(circle at 50% 45%, rgba(52, 199, 89, 0.24) 0%, rgba(16, 185, 129, 0.09) 42%, transparent 74%);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse {
+    animation: none !important;
+  }
+}

@@ -80,3 +80,49 @@ export function moveToText(moveId) {
   const suffix = MOVE_SUFFIX[moveId % 3];
   return `${face}${suffix}`;
 }
+
+export function moveTokenToId(token) {
+  if (typeof token !== "string" || token.length < 1) return -1;
+  const faceIdx = MOVE_FACE.indexOf(token[0]);
+  if (faceIdx < 0) return -1;
+  const suffix = token.slice(1);
+  if (suffix !== "" && suffix !== "2" && suffix !== "'") return -1;
+  const sIdx = suffix === "2" ? 1 : suffix === "'" ? 2 : 0;
+  return faceIdx * 3 + sIdx;
+}
+
+export function parseMoves2x2(text = "") {
+  const trimmed = String(text).trim();
+  if (!trimmed) return { ok: true, moves: [], moveIds: [] };
+
+  const tokens = trimmed.split(/\s+/).filter(Boolean);
+  const moves = [];
+  const moveIds = [];
+  for (const token of tokens) {
+    if (!/^[URFDLB](2|'|)$/.test(token)) {
+      return {
+        ok: false,
+        errorCode: "INVALID_SCRAMBLE_TOKEN",
+        errorParams: { token },
+        message: `不支援的步驟記號：${token}（僅支援 U R F D L B + 2 或 '）`
+      };
+    }
+    moves.push(token);
+    moveIds.push(moveTokenToId(token));
+  }
+  return { ok: true, moves, moveIds };
+}
+
+export function applyMoveTokens2x2(moves) {
+  let cp = [0, 1, 2, 3, 4, 5, 6, 7];
+  let co = [0, 0, 0, 0, 0, 0, 0, 0];
+  for (const mv of moves) {
+    const moveId = typeof mv === "number" ? mv : moveTokenToId(mv);
+    if (moveId < 0) continue;
+    const face = Math.floor(moveId / 3);
+    const turns = (moveId % 3) + 1;
+    cp = applyMoveCPMulti(cp, face, turns);
+    co = applyMoveCOMulti(co, face, turns);
+  }
+  return { cp, co };
+}

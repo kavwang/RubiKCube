@@ -204,12 +204,13 @@ export function createContactShadowPlane(y = -2.05, size = 4.8) {
   return mesh;
 }
 
-/** Creates reusable 3D curved move-direction arrow + layer halo guide. */
+/** Creates reusable 3D curved move-direction arrow + layer halo guide (supports 90° and 180° turns). */
 export function createMoveGuideOverlay(radius = 2.05) {
   const root = new THREE.Group();
   root.visible = false;
 
-  const arcLen = Math.PI * 0.65;
+  const arcLen90 = Math.PI * 0.65;
+  const arcLen180 = Math.PI * 1.08;
   const guideMat = new THREE.MeshBasicMaterial({
     color: 0x38bdf8,
     transparent: true,
@@ -231,13 +232,22 @@ export function createMoveGuideOverlay(radius = 2.05) {
   );
   root.add(sliceRing);
 
-  // Curved directional arc
-  const arcMesh = new THREE.Mesh(
-    new THREE.TorusGeometry(radius, 0.036, 10, 32, arcLen),
+  // Curved directional arc (90°)
+  const arcMesh90 = new THREE.Mesh(
+    new THREE.TorusGeometry(radius, 0.036, 10, 32, arcLen90),
     guideMat
   );
-  arcMesh.rotation.z = -arcLen / 2;
-  root.add(arcMesh);
+  arcMesh90.rotation.z = -arcLen90 / 2;
+  root.add(arcMesh90);
+
+  // Extended directional arc (180° half-turn)
+  const arcMesh180 = new THREE.Mesh(
+    new THREE.TorusGeometry(radius, 0.038, 10, 44, arcLen180),
+    guideMat
+  );
+  arcMesh180.rotation.z = -arcLen180 / 2;
+  arcMesh180.visible = false;
+  root.add(arcMesh180);
 
   // Cone arrowhead
   const coneMesh = new THREE.Mesh(
@@ -246,12 +256,17 @@ export function createMoveGuideOverlay(radius = 2.05) {
   );
   root.add(coneMesh);
 
-  root.userData = { arcLen, radius, coneMesh };
+  root.userData = { arcLen90, arcLen180, arcMesh90, arcMesh180, radius, coneMesh };
   return root;
 }
 
 export function positionMoveGuide(guideGroup, { axis, layerCoord, angle }) {
-  const { arcLen, radius, coneMesh } = guideGroup.userData;
+  const { arcLen90, arcLen180, arcMesh90, arcMesh180, radius, coneMesh } = guideGroup.userData;
+  const isHalfTurn = Math.abs(angle) > Math.PI * 0.75;
+  const arcLen = isHalfTurn ? arcLen180 : arcLen90;
+  arcMesh90.visible = !isHalfTurn;
+  arcMesh180.visible = isHalfTurn;
+
   const sign = angle >= 0 ? 1 : -1;
   const tipTheta = sign * (arcLen / 2);
 
@@ -281,4 +296,55 @@ export function positionMoveGuide(guideGroup, { axis, layerCoord, angle }) {
     guideGroup.position.y = layerCoord;
   }
   guideGroup.visible = true;
+}
+
+const FACE_LABEL_DEFS = [
+  { face: 'U', pos: [0, 1, 0], bg: '#f8fafc', fg: '#0f172a', border: '#94a3b8' },
+  { face: 'D', pos: [0, -1, 0], bg: '#ffd600', fg: '#0f172a', border: '#ca8a04' },
+  { face: 'F', pos: [0, 0, 1], bg: '#00c853', fg: '#ffffff', border: '#15803d' },
+  { face: 'B', pos: [0, 0, -1], bg: '#1e6bff', fg: '#ffffff', border: '#1d4ed8' },
+  { face: 'R', pos: [1, 0, 0], bg: '#e51c23', fg: '#ffffff', border: '#b91c1c' },
+  { face: 'L', pos: [-1, 0, 0], bg: '#ff6d00', fg: '#ffffff', border: '#c2410c' }
+];
+
+export function createFaceOrientationLabels(distance = 2.45) {
+  const group = new THREE.Group();
+  group.visible = false;
+
+  for (const def of FACE_LABEL_DEFS) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 96;
+    canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.beginPath();
+      ctx.arc(48, 48, 38, 0, Math.PI * 2);
+      ctx.fillStyle = def.bg;
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = def.border;
+      ctx.stroke();
+
+      ctx.fillStyle = def.fg;
+      ctx.font = 'bold 44px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(def.face, 48, 50);
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      opacity: 0.92,
+      depthTest: true
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.position.set(def.pos[0] * distance, def.pos[1] * distance, def.pos[2] * distance);
+    sprite.scale.set(0.46, 0.46, 0.46);
+    group.add(sprite);
+  }
+
+  return group;
 }

@@ -19,26 +19,33 @@ const SHORT_PHASE_KEYS = {
   '最速解還原步驟': 'phases.short_optimal_3x3'
 };
 
-const FULL_LBL_PHASE_NAMES = {
+const CANONICAL_LBL_PHASES = {
   2: [
-    '第一階段：復原第一層',
-    '第二階段：對齊底面方向 (OLL)',
-    '第三階段：調整底層位置 (PLL)'
+    { id: 'lbl_2x2_p1', name: '第一階段：復原第一層' },
+    { id: 'lbl_2x2_p2', name: '第二階段：對齊底面方向 (OLL)' },
+    { id: 'lbl_2x2_p3', name: '第三階段：調整底層位置 (PLL)' }
   ],
   3: [
-    '第一層：白色十字',
-    '第一層：白色角塊',
-    '第二層：中層稜塊',
-    '第三層：黃十字定向',
-    '第三層：黃角定向',
-    '第三層：頂角置換',
-    '第三層：頂稜置換'
+    { id: 'lbl_3x3_p1', name: '第一層：白色十字' },
+    { id: 'lbl_3x3_p2', name: '第一層：白色角塊' },
+    { id: 'lbl_3x3_p3', name: '第二層：中層稜塊' },
+    { id: 'lbl_3x3_p4', name: '第三層：黃十字定向' },
+    { id: 'lbl_3x3_p5', name: '第三層：黃角定向' },
+    { id: 'lbl_3x3_p6', name: '第三層：頂角置換' },
+    { id: 'lbl_3x3_p7', name: '第三層：頂稜置換' }
   ]
 };
 
-export function getShortPhaseLabel(phaseName) {
-  const key = SHORT_PHASE_KEYS[phaseName];
-  return key ? i18n.t(key) : phaseName;
+export function getShortPhaseLabel(phaseOrName) {
+  if (phaseOrName && typeof phaseOrName === 'object') {
+    if (phaseOrName.id) {
+      return i18n.t(`phases.short_${phaseOrName.id}`);
+    }
+    const key = SHORT_PHASE_KEYS[phaseOrName.name];
+    return key ? i18n.t(key) : phaseOrName.name;
+  }
+  const key = SHORT_PHASE_KEYS[phaseOrName];
+  return key ? i18n.t(key) : phaseOrName;
 }
 
 export class PhaseProgressBar {
@@ -81,31 +88,34 @@ export class PhaseProgressBar {
       const endIdx = typeof phase.endIdx === 'number'
         ? phase.endIdx
         : (idx < this.phases.length - 1 ? this.phases[idx + 1].startIdx : this.totalMoves);
-      return { name: phase.name, startIdx: phase.startIdx, endIdx };
+      return { id: phase.id, name: phase.name, startIdx: phase.startIdx, endIdx };
     });
 
-    const canonicalNames = FULL_LBL_PHASE_NAMES[this.size] || [];
-    const isLblSolution = computed.some((p) => canonicalNames.includes(p.name));
+    const canonicalList = CANONICAL_LBL_PHASES[this.size] || [];
+    const canonicalIds = new Set(canonicalList.map((c) => c.id));
+    const canonicalNames = new Set(canonicalList.map((c) => c.name));
+    const isLblSolution = computed.some((p) => (p.id && canonicalIds.has(p.id)) || canonicalNames.has(p.name));
     if (!isLblSolution) {
       return computed.map((p) => ({ ...p, preSolved: false }));
     }
 
     // Show the complete canonical LBL timeline (all 7 or 3 stages), marking 0-move stages as already completed
-    const byName = new Map();
+    const byKey = new Map();
     for (const p of computed) {
       if (p.endIdx > p.startIdx) {
-        byName.set(p.name, p);
+        if (p.id) byKey.set(p.id, p);
+        if (p.name) byKey.set(p.name, p);
       }
     }
 
     let runningIdx = 0;
-    return canonicalNames.map((name) => {
-      const found = byName.get(name);
+    return canonicalList.map(({ id, name }) => {
+      const found = byKey.get(id) || byKey.get(name);
       if (found) {
         runningIdx = found.endIdx;
-        return { ...found, preSolved: false };
+        return { ...found, id: found.id || id, preSolved: false };
       }
-      return { name, startIdx: runningIdx, endIdx: runningIdx, preSolved: true };
+      return { id, name, startIdx: runningIdx, endIdx: runningIdx, preSolved: true };
     });
   }
 
@@ -122,7 +132,7 @@ export class PhaseProgressBar {
 
     const displayPhases = this.buildDisplayPhases();
     displayPhases.forEach((phase) => {
-      const label = getShortPhaseLabel(phase.name);
+      const label = getShortPhaseLabel(phase);
       const btn = createElement('button', {
         type: 'button',
         className: 'px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all whitespace-nowrap cursor-pointer shrink-0',

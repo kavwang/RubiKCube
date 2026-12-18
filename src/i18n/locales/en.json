@@ -68,7 +68,13 @@
     "stepsEmptyHint": "Scramble or paint the cube first, then click Solve below to generate steps",
     "backToEdit": "Back to Edit",
     "size2x2": "2×2",
-    "size3x3": "3×3"
+    "size3x3": "3×3",
+    "undo": "Undo",
+    "redo": "Redo",
+    "shareLink": "Share",
+    "faceLabels": "Face Labels",
+    "playbackSpeed": "Playback Speed",
+    "algTrigger": "Trigger"
   },
   "solver": {
     "lbl": "LBL Layer Method",
@@ -108,7 +114,11 @@
     "parityMismatch": "Permutation parity mismatch detected (two swapped pieces are unsolvable). The cube may have been reassembled incorrectly.",
     "duplicatePieces": "Duplicate or missing pieces detected. Please check all sticker colors.",
     "invalidCornerPiece": "Invalid corner color combination. Please verify sticker colors.",
-    "invalidEdgePiece": "Invalid edge color combination. Please verify sticker colors."
+    "invalidEdgePiece": "Invalid edge color combination. Please verify sticker colors.",
+    "shareCopied": "Puzzle share link copied to clipboard!",
+    "sharedLoaded": "Loaded cube state from shared link.",
+    "undoApplied": "Undid last edit.",
+    "redoApplied": "Redid edit."
   },
   "colors": {
     "white": "White",

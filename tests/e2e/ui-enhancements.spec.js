@@ -116,19 +116,21 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
       const card = page.locator('.card-hud');
       await expect(card).toBeVisible();
       const buttons = card.locator('button');
-      await expect(buttons).toHaveCount(4);
+      await expect(buttons).toHaveCount(5);
 
-      const [resetBtn, prevBtn, autoBtn, nextBtn] = [
+      const [resetBtn, prevBtn, autoBtn, nextBtn, speedBtn] = [
         buttons.nth(0),
         buttons.nth(1),
         buttons.nth(2),
-        buttons.nth(3)
+        buttons.nth(3),
+        buttons.nth(4)
       ];
       await expect(nextBtn).toHaveClass(/btn-apple-primary/);
       await expect(resetBtn).toHaveAttribute('title', /回到起點|Reset/);
       await expect(prevBtn).toHaveAttribute('title', /上一步|Prev/);
       await expect(autoBtn).toHaveAttribute('title', /自動播放|Auto/);
       await expect(nextBtn).toHaveAttribute('title', /下一步|Next/);
+      await expect(speedBtn).toHaveText('1×');
     }
   });
 
@@ -164,8 +166,8 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
       await expect(card).toContainText(/下一步：|Next:/);
 
       const buttons = card.locator('button');
-      await expect(buttons).toHaveCount(4);
-      for (let i = 0; i < 4; i++) {
+      await expect(buttons).toHaveCount(5);
+      for (let i = 0; i < 5; i++) {
         await expect(buttons.nth(i)).toHaveClass(/touch-target-expand/);
       }
 
@@ -324,6 +326,57 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
     const kociembaBtn = page.locator('#controlPanel button[data-i18n="solver.fastest3x3"]').first();
     await kociembaBtn.click();
     await expect(page.locator('.statusBar p')).toHaveText(/Kociemba/);
+  });
+
+  test('should support 180° single-step moves, playback speed toggle, Undo/Redo, 2x2 formula input, URL share, and face labels', async ({ page }) => {
+    const isMobile = test.info().project.name.includes('mobile');
+
+    // 1. Face orientation labels toggle in viewport toolbar
+    const faceLabelsBtn = page.locator('#faceLabelsBtn');
+    await expect(faceLabelsBtn).toBeVisible();
+    await expect(faceLabelsBtn).toHaveAttribute('aria-pressed', 'false');
+    await faceLabelsBtn.click();
+    await expect(faceLabelsBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // 2. 2x2 scramble formula input + 180° R2 stays single step
+    const formulaInput2x2 = page.locator('#scrambleInput');
+    await expect(formulaInput2x2).toBeVisible();
+    await formulaInput2x2.fill('R2');
+    await page.locator('button:has([data-i18n="common.applyFormula"])').click();
+
+    // Undo should revert R2 back to solved, Redo should restore R2
+    const undoBtn = page.locator('#undoEditBtn');
+    const redoBtn = page.locator('#redoEditBtn');
+    await expect(undoBtn).toBeEnabled();
+    await undoBtn.click();
+    await expect(redoBtn).toBeEnabled();
+    await redoBtn.click();
+
+    // Solve R2 -> must stay 1 single step ("R2"), not two "R" steps
+    await page.locator('button:has([data-i18n="common.solve"])').click();
+    await expect(page.locator('.statusBar p')).toHaveText(/共 1 步|1 steps/);
+
+    if (isMobile) {
+      await page.locator('#togglePanelBtn').click();
+    }
+    const steps = page.locator('ol.list-none li');
+    await expect(steps).toHaveCount(1);
+    await expect(steps.first()).toContainText('R2');
+
+    // 3. Playback speed toggle cycles 1× -> 2× -> 0.5× -> 1× across synced controls
+    const speedBtn = page.locator('#controlPanel [data-speed-btn]').first();
+    await expect(speedBtn).toHaveText('1×');
+    await speedBtn.click();
+    await expect(speedBtn).toHaveText('2×');
+    await speedBtn.click();
+    await expect(speedBtn).toHaveText('0.5×');
+    await speedBtn.click();
+    await expect(speedBtn).toHaveText('1×');
+
+    // 4. URL ?scramble= preload works on 3x3
+    await page.goto('/three-by-three.html?scramble=R2+U2');
+    await expect(page.locator('#scrambleInput')).toHaveValue('R2 U2');
+    await expect(page.locator('.statusBar p')).toHaveText(/已套用打亂|Scramble applied/);
   });
 
   test('3x3 LBL Stage HUD should detect live stage in edit mode and track playback stages', async ({ page }) => {

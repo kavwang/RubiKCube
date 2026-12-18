@@ -42,13 +42,24 @@ export function cubieToStickerState(cp, co) {
 export function decodeCubeFromStickers(stickerState) {
   const counts = { U: 0, R: 0, F: 0, D: 0, L: 0, B: 0 };
   for (const value of stickerState.values()) {
-    if (!value) return { ok: false, message: "有貼紙尚未上色，請先填滿 24 個格子。" };
+    if (!value) {
+      return {
+        ok: false,
+        errorCode: "STICKERS_EMPTY",
+        message: "有貼紙尚未上色，請先填滿 24 個格子。"
+      };
+    }
     counts[value] += 1;
   }
 
   for (const f of FACE_ORDER) {
     if (counts[f] !== 4) {
-      return { ok: false, message: `${FACE_STYLE[f].name}色數量不是 4（目前 ${counts[f]}），請修正後再試。` };
+      return {
+        ok: false,
+        errorCode: "INVALID_COLOR_COUNT_2X2",
+        errorParams: { face: f, count: counts[f] },
+        message: `${FACE_STYLE[f].name}色數量不是 4（目前 ${counts[f]}），請修正後再試。`
+      };
     }
   }
 
@@ -72,8 +83,22 @@ export function decodeCubeFromStickers(stickerState) {
       }
     }
 
-    if (!found) return { ok: false, message: `角塊 ${corner} 顏色組合不合法，請確認輸入。` };
-    if (usedPieces.has(cp[pos])) return { ok: false, message: "偵測到重複角塊，顏色配置不可能出現在正常魔方。" };
+    if (!found) {
+      return {
+        ok: false,
+        errorCode: "INVALID_CORNER_PIECE",
+        errorParams: { corner },
+        twistedCorners: [corner],
+        message: `角塊 ${corner} 顏色組合不合法，請確認輸入。`
+      };
+    }
+    if (usedPieces.has(cp[pos])) {
+      return {
+        ok: false,
+        errorCode: "DUPLICATE_PIECES",
+        message: "偵測到重複角塊，顏色配置不可能出現在正常魔方。"
+      };
+    }
     usedPieces.add(cp[pos]);
   }
 
@@ -92,6 +117,7 @@ export function decodeCubeFromStickers(stickerState) {
       : "請重新檢查顏色輸入。";
     return {
       ok: false,
+      errorCode: "WRONG_CORNER_ORIENTATION_2X2",
       message: `角塊方向總和不合法（總和 mod 3 = ${twistSum}，相當於某個角塊被${direction}）。${hint}`,
       twistedCorners
     };

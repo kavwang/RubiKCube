@@ -1,0 +1,18 @@
+{
+  "name": "Rubik's Cube 3D Solver & Trainer",
+  "short_name": "RubikSolver",
+  "description": "Interactive 2x2 & 3x3 Rubik's Cube 3D solver with LBL tutorials, Kociemba two-phase solver, and camera scanning.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1c1c1e",
+  "theme_color": "#007aff",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

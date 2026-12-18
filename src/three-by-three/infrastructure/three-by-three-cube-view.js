@@ -33,6 +33,7 @@ export class ThreeByThreeCubeView extends BaseCubeView {
       shadowY: -2.05,
       shadowSize: 4.8,
       guideRadius: 2.45,
+      labelDistance: 2.45,
       layerSpacing: SPACING
     });
 

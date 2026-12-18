@@ -5,9 +5,11 @@ import {
   CUBE_STICKER_HEX,
   configureStudioRenderer,
   createContactShadowPlane,
+  createFaceOrientationLabels,
   createMoveGuideOverlay,
   positionMoveGuide
 } from "./cube-visuals.js";
+import { prefersReducedMotion } from "../utils/motion-helpers.js";
 
 const TAP_MAX_DISTANCE_MOUSE_PX = 8;
 const TAP_MAX_DISTANCE_TOUCH_PX = 14;
@@ -53,6 +55,7 @@ export class BaseCubeView {
     shadowY = -2.0,
     shadowSize = 4.6,
     guideRadius = 2.05,
+    labelDistance = 2.45,
     layerSpacing = 1.0
   }) {
     this.viewerEl = viewerEl;
@@ -120,7 +123,15 @@ export class BaseCubeView {
     this.setupLights(shadowY, shadowSize);
     this.moveGuide = createMoveGuideOverlay(guideRadius);
     this.scene.add(this.moveGuide);
+    this.faceLabelsGroup = createFaceOrientationLabels(labelDistance);
+    this.scene.add(this.faceLabelsGroup);
     this.bindBaseEvents();
+  }
+
+  setFaceLabelsVisible(visible) {
+    if (!this.faceLabelsGroup) return;
+    this.faceLabelsGroup.visible = Boolean(visible);
+    this.render();
   }
 
   setupLights(shadowY, shadowSize) {
@@ -364,6 +375,14 @@ export class BaseCubeView {
       cancelAnimationFrame(this._dampingRafId);
       this._dampingRafId = null;
     }
+    if (prefersReducedMotion() || durationMs <= 0) {
+      this.camera.position.copy(targetPos);
+      this.controls.target.set(0, 0, 0);
+      this.camera.lookAt(0, 0, 0);
+      this.controls.update();
+      this.render();
+      return;
+    }
     const startSph = new THREE.Spherical().setFromVector3(this.camera.position);
     const endSph = new THREE.Spherical().setFromVector3(targetPos);
     // Take shortest azimuth path
@@ -455,7 +474,7 @@ export class BaseCubeView {
   }
 
   popSticker(sticker) {
-    if (!sticker) return;
+    if (!sticker || prefersReducedMotion()) return;
     const prevId = this._popAnimMap.get(sticker);
     if (prevId) cancelAnimationFrame(prevId);
     const start = performance.now();
@@ -485,7 +504,7 @@ export class BaseCubeView {
   }
 
   playSolvedCelebration(targetGroup) {
-    if (!targetGroup) return;
+    if (!targetGroup || prefersReducedMotion()) return;
     if (this._celebrationRafId !== null) {
       cancelAnimationFrame(this._celebrationRafId);
       this._celebrationRafId = null;
@@ -656,6 +675,10 @@ export class BaseCubeView {
   }
 
   async animatePivot(parentGroup, layerMeshes, axis, targetAngle, durationMs, snapFn) {
+    if (prefersReducedMotion() || durationMs <= 0) {
+      this.applyPivotImmediate(parentGroup, layerMeshes, axis, targetAngle, snapFn);
+      return;
+    }
     const pivot = new THREE.Group();
     parentGroup.add(pivot);
     layerMeshes.forEach((m) => pivot.attach(m));

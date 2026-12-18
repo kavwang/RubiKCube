@@ -6,13 +6,14 @@ import { getShortPhaseLabel } from './PhaseProgressBar.js';
 export class FloatingSolverCard {
   constructor(container, options = {}) {
     this.container = container;
-    this.options = options; // onReset, onPrev, onNext, onAutoToggle
+    this.options = options; // onReset, onPrev, onNext, onAutoToggle, onSpeedToggle, speed
     this.visible = false;
     this.currentStep = 0;
     this.moves = [];
     this.phases = [];
     this.playing = false;
     this.disabled = false;
+    this.speed = options.speed || 1;
     this._hideTimer = null;
     this.init();
   }
@@ -37,6 +38,15 @@ export class FloatingSolverCard {
   setPlaying(playing) {
     this.playing = playing;
     this.updatePlayState();
+  }
+
+  setSpeed(speed) {
+    this.speed = speed;
+    if (this.speedBtn) {
+      this.speedBtn.textContent = `${speed}×`;
+      this.speedBtn.title = i18n.t('common.playbackSpeed');
+      this.speedBtn.setAttribute('aria-label', `${i18n.t('common.playbackSpeed')}: ${speed}×`);
+    }
   }
 
   setDisabled(disabled) {
@@ -189,10 +199,29 @@ export class FloatingSolverCard {
       createElement('span', {}, [i18n.t('common.autoPlay')])
     ]);
 
+    this.speedBtn = createElement('button', {
+      type: 'button',
+      'data-speed-btn': 'true',
+      className: 'btn-apple border border-border-primary shrink-0 touch-target-expand font-mono tabular-nums',
+      title: i18n.t('common.playbackSpeed'),
+      'aria-label': `${i18n.t('common.playbackSpeed')}: ${this.speed}×`,
+      style: {
+        height: '36px',
+        padding: '0 9px',
+        fontSize: '11px',
+        fontWeight: '700'
+      },
+      onclick: (e) => {
+        e.stopPropagation();
+        this.options.onSpeedToggle?.();
+      }
+    }, [`${this.speed}×`]);
+
     controlsContainer.appendChild(this.resetBtn);
     controlsContainer.appendChild(this.prevBtn);
     controlsContainer.appendChild(this.autoBtn);
     controlsContainer.appendChild(this.nextBtn);
+    controlsContainer.appendChild(this.speedBtn);
     this.el.appendChild(controlsContainer);
 
     // Micro progress bar (2.5px) along the bottom edge
@@ -322,6 +351,7 @@ export class FloatingSolverCard {
     this.resetBtn.title = i18n.t('common.resetPlay');
     this.prevBtn.title = i18n.t('common.prevStep');
     this.nextBtn.title = i18n.t('common.nextStep');
+    this.setSpeed(this.speed);
     this.updateUI();
   }
 

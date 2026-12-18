@@ -210,6 +210,8 @@ export function createCubeEngine() {
       if (!/^[URFDLB](2|'|)$/.test(token)) {
         return {
           ok: false,
+          errorCode: "INVALID_SCRAMBLE_TOKEN",
+          errorParams: { token },
           message: `不支援的步驟記號：${token}（僅支援 U R F D L B + 2 或 '）`
         };
       }
@@ -276,7 +278,11 @@ export function createCubeEngine() {
       const key = `${x},${y},${z}_${face}`;
       const color = stickerState.get(key);
       if (!color) {
-        return { ok: false, message: "有貼紙尚未上色，請先填滿所有格子。" };
+        return {
+          ok: false,
+          errorCode: "STICKERS_EMPTY",
+          message: "有貼紙尚未上色，請先填滿所有格子。"
+        };
       }
       counts[color] += 1;
       out[i] = color;
@@ -286,6 +292,8 @@ export function createCubeEngine() {
       if (counts[f] !== 9) {
         return {
           ok: false,
+          errorCode: "INVALID_COLOR_COUNT_3X3",
+          errorParams: { face: f, count: counts[f] },
           message: `顏色數量不正確：${f} 面顏色數量不是 9（目前為 ${counts[f]}）。`
         };
       }

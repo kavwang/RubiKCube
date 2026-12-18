@@ -68,7 +68,13 @@
     "stepsEmptyHint": "先打亂或塗色方塊，再點擊下方「開始求解」即可產生步驟教學",
     "backToEdit": "返回編輯方塊",
     "size2x2": "2×2",
-    "size3x3": "3×3"
+    "size3x3": "3×3",
+    "undo": "復原",
+    "redo": "重做",
+    "shareLink": "分享題目",
+    "faceLabels": "方位標記",
+    "playbackSpeed": "播放速度",
+    "algTrigger": "常用公式"
   },
   "solver": {
     "lbl": "LBL 分層解法",
@@ -108,7 +114,11 @@
     "parityMismatch": "檢測到置換奇偶性不一致（單獨兩塊對調不可解），可能是實體方塊曾被拆開重裝。",
     "duplicatePieces": "偵測到重複或遺失的方塊組合，請檢查貼紙顏色配置是否正確。",
     "invalidCornerPiece": "角塊顏色組合不合法，請確認貼紙輸入是否正確。",
-    "invalidEdgePiece": "稜塊顏色組合不合法，請確認貼紙輸入是否正確。"
+    "invalidEdgePiece": "稜塊顏色組合不合法，請確認貼紙輸入是否正確。",
+    "shareCopied": "已複製題目分享連結！",
+    "sharedLoaded": "已從分享連結載入魔方狀態。",
+    "undoApplied": "已復原上一步編輯。",
+    "redoApplied": "已重做編輯。"
   },
   "colors": {
     "white": "白",

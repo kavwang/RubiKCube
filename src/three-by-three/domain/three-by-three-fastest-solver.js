@@ -11,13 +11,15 @@ export function solveFastestPlan(scrambleState, engine) {
     if (!verification.valid) {
       return {
         ok: false,
+        errorCode: verification.errorCode,
+        errorParams: verification.errorParams,
         message: `方塊狀態不合法：${verification.error}`,
         twistedCorners: verification.twistedCorners
       };
     }
 
     if (cubieCube.isIdentity()) {
-      return { ok: true, moves: [], phases: [{ name: "雙向最速解還原步驟", startIdx: 0, endIdx: 0 }] };
+      return { ok: true, moves: [], phases: [{ id: "optimal_3x3", name: "雙向最速解還原步驟", startIdx: 0, endIdx: 0 }] };
     }
 
     initSolver();
@@ -27,9 +29,14 @@ export function solveFastestPlan(scrambleState, engine) {
     }
 
     const moves = solution.split(" ").filter(Boolean);
-    const phases = [{ name: "雙向最速解還原步驟", startIdx: 0, endIdx: moves.length }];
+    const phases = [{ id: "optimal_3x3", name: "雙向最速解還原步驟", startIdx: 0, endIdx: moves.length }];
     return { ok: true, moves, phases };
   } catch (error) {
-    return { ok: false, message: `最速解求解失敗：${error.message || error}` };
+    return {
+      ok: false,
+      errorCode: error?.errorCode,
+      twistedCorners: error?.twistedCorners,
+      message: `最速解求解失敗：${error.message || error}`
+    };
   }
 }

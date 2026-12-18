@@ -245,13 +245,15 @@ export function solveLbl2x2(cp, co) {
 
   // Group moves by phases for UI tutorial steps
   const phases = [
-    { name: "第一階段：復原第一層", startIdx: 0, endIdx: phase1Moves.length },
+    { id: "lbl_2x2_p1", name: "第一階段：復原第一層", startIdx: 0, endIdx: phase1Moves.length },
     {
+      id: "lbl_2x2_p2",
       name: "第二階段：對齊底面方向 (OLL)",
       startIdx: phase1Moves.length,
       endIdx: phase1Moves.length + phase2Moves.length
     },
     {
+      id: "lbl_2x2_p3",
       name: "第三階段：調整底層位置 (PLL)",
       startIdx: phase1Moves.length + phase2Moves.length,
       endIdx: allMoves.length

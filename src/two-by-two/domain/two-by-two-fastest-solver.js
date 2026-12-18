@@ -135,7 +135,7 @@ export function solveFastest2x2(cp, co) {
     ok: true,
     moves: optMoves,
     phases: [
-      { name: "雙向尋優最速解", startIdx: 0, endIdx: optMoves.length }
+      { id: "optimal_2x2", name: "雙向尋優最速解", startIdx: 0, endIdx: optMoves.length }
     ]
   };
 }

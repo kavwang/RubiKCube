@@ -8,6 +8,10 @@ import {
   createStickerMaterials
 } from "./src/shared/infrastructure/cube-visuals.js";
 import i18n from "./src/i18n/i18n.js";
+import { prefersReducedMotion } from "./src/shared/utils/motion-helpers.js";
+import { registerServiceWorker } from "./src/shared/utils/pwa-register.js";
+
+registerServiceWorker();
 
 // Initialize i18n
 i18n.init();
@@ -90,7 +94,7 @@ function makePreview(el, n) {
 
   function render(now = 0) {
     rafId = null;
-    if (document.hidden || !isVisible) return;
+    if (document.hidden || !isVisible || prefersReducedMotion()) return;
     if (now && now - lastFrameTime < 32) {
       rafId = requestAnimationFrame(render);
       return;
@@ -105,6 +109,14 @@ function makePreview(el, n) {
   }
 
   function startRender() {
+    if (prefersReducedMotion()) {
+      stopRender();
+      root.rotation.x = 0.27;
+      root.rotation.y = 0.45;
+      root.position.y = 0;
+      renderer.render(scene, camera);
+      return;
+    }
     if (rafId === null && !document.hidden && isVisible) {
       rafId = requestAnimationFrame(render);
     }
@@ -121,6 +133,18 @@ function makePreview(el, n) {
     if (document.hidden) stopRender();
     else startRender();
   });
+
+  if (typeof window.matchMedia === "function") {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    mq.addEventListener?.("change", () => {
+      if (mq.matches) {
+        stopRender();
+        renderer.render(scene, camera);
+      } else {
+        startRender();
+      }
+    });
+  }
 
   if (typeof IntersectionObserver !== "undefined") {
     const io = new IntersectionObserver((entries) => {

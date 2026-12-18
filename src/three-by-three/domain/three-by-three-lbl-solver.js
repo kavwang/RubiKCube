@@ -171,12 +171,19 @@ export function solveLblPlan(scrambleState, engine) {
     if (!verification.valid) {
       return {
         ok: false,
+        errorCode: verification.errorCode,
+        errorParams: verification.errorParams,
         message: `方塊狀態不合法：${verification.error}`,
         twistedCorners: verification.twistedCorners
       };
     }
   } catch (error) {
-    return { ok: false, message: error.message || "方塊狀態不合法" };
+    return {
+      ok: false,
+      errorCode: error?.errorCode,
+      twistedCorners: error?.twistedCorners,
+      message: error.message || "方塊狀態不合法"
+    };
   }
 
   let state = scrambleState;
@@ -196,7 +203,7 @@ export function solveLblPlan(scrambleState, engine) {
     for (const idx of target) locked.add(idx);
   }
   if (moves.length > crossStart) {
-    phases.push({ name: "第一層：白色十字", startIdx: crossStart, endIdx: moves.length });
+    phases.push({ id: "lbl_3x3_p1", name: "第一層：白色十字", startIdx: crossStart, endIdx: moves.length });
   }
 
   const cornersStart = moves.length;
@@ -225,7 +232,7 @@ export function solveLblPlan(scrambleState, engine) {
     for (const idx of target) locked.add(idx);
   }
   if (moves.length > cornersStart) {
-    phases.push({ name: "第一層：白色角塊", startIdx: cornersStart, endIdx: moves.length });
+    phases.push({ id: "lbl_3x3_p2", name: "第一層：白色角塊", startIdx: cornersStart, endIdx: moves.length });
   }
 
   const middleStart = moves.length;
@@ -240,7 +247,7 @@ export function solveLblPlan(scrambleState, engine) {
     for (const idx of target) locked.add(idx);
   }
   if (moves.length > middleStart) {
-    phases.push({ name: "第二層：中層稜塊", startIdx: middleStart, endIdx: moves.length });
+    phases.push({ id: "lbl_3x3_p3", name: "第二層：中層稜塊", startIdx: middleStart, endIdx: moves.length });
   }
 
   const eoStart = moves.length;
@@ -261,7 +268,7 @@ export function solveLblPlan(scrambleState, engine) {
   moves.push(...eoResult.moves);
   for (const idx of LBL_TARGETS.lastLayerEdgeOrientation) locked.add(idx);
   if (moves.length > eoStart) {
-    phases.push({ name: "第三層：黃十字定向", startIdx: eoStart, endIdx: moves.length });
+    phases.push({ id: "lbl_3x3_p4", name: "第三層：黃十字定向", startIdx: eoStart, endIdx: moves.length });
   }
 
   const coStart = moves.length;
@@ -282,7 +289,7 @@ export function solveLblPlan(scrambleState, engine) {
   moves.push(...coResult.moves);
   for (const idx of LBL_TARGETS.lastLayerCornerOrientation) locked.add(idx);
   if (moves.length > coStart) {
-    phases.push({ name: "第三層：黃角定向", startIdx: coStart, endIdx: moves.length });
+    phases.push({ id: "lbl_3x3_p5", name: "第三層：黃角定向", startIdx: coStart, endIdx: moves.length });
   }
 
   const cpStart = moves.length;
@@ -303,7 +310,7 @@ export function solveLblPlan(scrambleState, engine) {
   moves.push(...cpResult.moves);
   for (const idx of LBL_TARGETS.lastLayerCornerPermutation) locked.add(idx);
   if (moves.length > cpStart) {
-    phases.push({ name: "第三層：頂角置換", startIdx: cpStart, endIdx: moves.length });
+    phases.push({ id: "lbl_3x3_p6", name: "第三層：頂角置換", startIdx: cpStart, endIdx: moves.length });
   }
 
   const epStart = moves.length;
@@ -321,7 +328,7 @@ export function solveLblPlan(scrambleState, engine) {
   state = epResult.state;
   moves.push(...epResult.moves);
   if (moves.length > epStart) {
-    phases.push({ name: "第三層：頂稜置換", startIdx: epStart, endIdx: moves.length });
+    phases.push({ id: "lbl_3x3_p7", name: "第三層：頂稜置換", startIdx: epStart, endIdx: moves.length });
   }
 
   if (!engine.isCubeSolved(state)) {

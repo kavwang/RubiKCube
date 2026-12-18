@@ -7,7 +7,7 @@ export class TwoByTwoPageView extends SolverPageBaseView {
       titleKey: "home.card2x2.title",
       method2Key: "solver.fastest2x2",
       initialStatusKey: "status.initializing",
-      hasScrambleInput: false
+      hasScrambleInput: true
     }, controllerCallbacks);
   }
 }
