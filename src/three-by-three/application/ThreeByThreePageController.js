@@ -42,7 +42,20 @@ export class ThreeByThreePageController {
 
     // Setup UI components via View
     this.pageView = new ThreeByThreePageView(this.doc, {
-      onModeChange: (mode) => { if (!this.animationBusy) this.setMode(mode); },
+      onModeChange: (mode) => {
+        if (this.animationBusy) return;
+        this.setMode(mode);
+        if (mode === "solve" && this.solutionMoves.length === 0) {
+          if (this.formulaDirty && this.pageView.getScrambleInputValue().trim()) {
+            const applied = this.applyScrambleFromInput(this.pageView.getScrambleInputValue());
+            if (!applied) return;
+          }
+          const decoded = this.engine.decodeCubeFromStickers(this.view.getCurrentStickerState());
+          if (decoded.ok && decoded.state.some((c, i) => c !== this.engine.SOLVED_FACELETS[i])) {
+            this.solveCurrentScramble();
+          }
+        }
+      },
       onScrambleInput: () => { this.formulaDirty = true; },
       onApplyScramble: (value) => this.applyScrambleFromInput(value),
       onCameraScan: () => this.openCameraScanner(),
@@ -216,8 +229,23 @@ export class ThreeByThreePageController {
   }
 
   setSolverMethod(method) {
+    if (this.solverMethod === method) return;
     this.solverMethod = method;
-    this.clearSolutionView();
+    this.pageView.setSolverMethod(method);
+
+    if (this.currentMode === "solve" || this.solutionMoves.length > 0) {
+      this.stopAuto();
+      if (this.initialStickerState) {
+        this.view.resetToSolved();
+        this.view.setStickerState(this.initialStickerState);
+        this.stickerState = new Map(this.initialStickerState);
+        this.pageView.updateCubeNet(this.stickerState);
+        this.cubeSource = "manual";
+      }
+      this.solveCurrentScramble();
+      return;
+    }
+
     const methodText = i18n.t(method === "lbl" ? "solver.lbl" : "solver.fastest3x3");
     this.pageView.statusBar.setRawText(i18n.t("status.solveReady") + ` (${methodText})`);
   }
@@ -343,7 +371,7 @@ export class ThreeByThreePageController {
       this.stickerState = this.view.getCurrentStickerState();
       this.pageView.updateCubeNet(this.stickerState);
       scrambleState = this.engine.applyMovesToSolvedFacelets(this.scrambleMoves);
-      this.initialStickerState = null;
+      this.initialStickerState = new Map(this.stickerState);
     }
 
     this.pageView.statusBar.setStatus("status.solving");
@@ -581,22 +609,22 @@ export class ThreeByThreePageController {
   }
 
   async toggleAutoPlay() {
-    if (this.animationBusy) return;
-    if (!this.playing) {
-      this.playing = true;
-      this.updateControlsState();
-
-      while (this.playing && this.currentStep < this.solutionMoves.length) {
-        await this.playOneStep();
-        if (!this.playing) break;
-        await wait(180);
-      }
-
-      this.playing = false;
-      this.updateControlsState();
+    if (this.playing) {
+      this.stopAuto();
       return;
     }
-    this.stopAuto();
+    if (this.animationBusy) return;
+    this.playing = true;
+    this.updateControlsState();
+
+    while (this.playing && this.currentStep < this.solutionMoves.length) {
+      await this.playOneStep();
+      if (!this.playing) break;
+      await wait(180);
+    }
+
+    this.playing = false;
+    this.updateControlsState();
   }
 
   stopAuto() {

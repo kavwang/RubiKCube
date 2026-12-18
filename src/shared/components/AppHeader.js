@@ -29,20 +29,35 @@ export class AppHeader {
     if (this.options.showBackBtn) {
       const backBtn = createElement('a', {
         href: './index.html',
-        className: 'btn-apple touch-target-expand text-xs sm:text-sm flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border-primary shrink-0'
+        className: 'btn-apple touch-target-expand text-xs sm:text-sm flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg border border-border-primary shrink-0',
+        title: i18n.t('common.backHome'),
+        'data-i18n-title': 'common.backHome'
       }, [
         createElement('span', { className: 'flex items-center' }, [
           this.createBackIcon()
         ]),
-        createElement('span', { 'data-i18n': 'common.backHome' }, [
+        createElement('span', { className: 'sr-only sm:not-sr-only', 'data-i18n': 'common.backHome' }, [
           i18n.t('common.backHome')
         ])
       ]);
       leftSide.appendChild(backBtn);
     }
 
+    const activeSize = this.options.activeSize;
+    if (activeSize === 2 || activeSize === 3) {
+      const switcher = createElement('nav', {
+        'aria-label': 'Cube Size',
+        className: 'inline-flex items-center p-0.5 rounded-lg bg-black/5 dark:bg-white/10 border border-border-primary shrink-0'
+      }, [
+        this.createSizeLink(2, './two-by-two.html', 'common.size2x2', activeSize === 2),
+        this.createSizeLink(3, './three-by-three.html', 'common.size3x3', activeSize === 3)
+      ]);
+      leftSide.appendChild(switcher);
+    }
+
+    const titleVisibility = (activeSize === 2 || activeSize === 3) ? 'hidden md:block ' : '';
     const titleClass = this.options.showBackBtn
-      ? 'text-sm sm:text-lg font-semibold tracking-tight text-text-primary truncate'
+      ? `${titleVisibility}text-sm sm:text-lg font-semibold tracking-tight text-text-primary truncate`
       : 'text-base sm:text-lg font-semibold tracking-tight text-text-primary truncate';
 
     const title = createElement('h1', {
@@ -68,6 +83,22 @@ export class AppHeader {
 
     header.appendChild(rightSide);
     this.container.appendChild(header);
+  }
+
+  createSizeLink(size, href, textKey, isActive) {
+    const stateClasses = isActive
+      ? 'bg-white dark:bg-white/18 text-text-primary shadow-xs font-bold'
+      : 'text-text-secondary hover:text-text-primary font-medium';
+    const attrs = {
+      href,
+      'data-size-switch': String(size),
+      'data-i18n': textKey,
+      className: `px-2.5 py-1 text-xs rounded-md transition-all ${stateClasses}`
+    };
+    if (isActive) {
+      attrs['aria-current'] = 'page';
+    }
+    return createElement('a', attrs, [i18n.t(textKey)]);
   }
 
   createBackIcon() {

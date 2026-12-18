@@ -51,7 +51,16 @@ export class TwoByTwoPageController {
     i18n.init();
 
     this.pageView = new TwoByTwoPageView(this.doc, {
-      onModeChange: (mode) => { if (!this.animationBusy) this.setMode(mode); },
+      onModeChange: (mode) => {
+        if (this.animationBusy) return;
+        this.setMode(mode);
+        if (mode === "solve" && this.solutionMoves.length === 0 && this.solverReady) {
+          const decoded = decodeCubeFromStickers(this.view.getCurrentStickerState());
+          if (decoded.ok && (decoded.cp.some((v, i) => v !== i) || decoded.co.some((v) => v !== 0))) {
+            this.solveCurrentState();
+          }
+        }
+      },
       onCameraScan: () => this.openCameraScanner(),
       onToolModeChange: (tool) => this.view?.setInteractionMode(tool),
       onColorSelect: (colorKey) => { this.selectedFace = colorKey; },
@@ -241,8 +250,21 @@ export class TwoByTwoPageController {
   }
 
   setSolverMethod(method) {
+    if (this.solverMethod === method) return;
     this.solverMethod = method;
-    this.clearSolutionView();
+    this.pageView.setSolverMethod(method);
+
+    if (this.currentMode === "solve" || this.solutionMoves.length > 0) {
+      this.stopAuto();
+      if (this.initialStickerState) {
+        this.stickerState = new Map(this.initialStickerState);
+        this.view.buildCubeFromState(this.stickerState);
+        this.pageView.updateCubeNet(this.stickerState);
+      }
+      this.solveCurrentState();
+      return;
+    }
+
     const methodText = i18n.t(method === "lbl" ? "solver.lbl" : "solver.fastest2x2");
     this.pageView.statusBar.setRawText(i18n.t("status.initializingDone") + ` (${methodText})`);
   }
@@ -593,23 +615,22 @@ export class TwoByTwoPageController {
   }
 
   async toggleAutoPlay() {
-    if (this.animationBusy) return;
-    if (!this.playing) {
-      this.playing = true;
-      this.updateControlsState();
-
-      while (this.playing && this.currentStep < this.solutionMoves.length) {
-        await this.playOneStep();
-        if (!this.playing) break;
-        await wait(220);
-      }
-
-      this.playing = false;
-      this.updateControlsState();
+    if (this.playing) {
+      this.stopAuto();
       return;
     }
+    if (this.animationBusy) return;
+    this.playing = true;
+    this.updateControlsState();
 
-    this.stopAuto();
+    while (this.playing && this.currentStep < this.solutionMoves.length) {
+      await this.playOneStep();
+      if (!this.playing) break;
+      await wait(220);
+    }
+
+    this.playing = false;
+    this.updateControlsState();
   }
 
   stopAuto() {

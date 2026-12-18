@@ -62,7 +62,11 @@ test.describe('3x3 Solver Page', () => {
 
     await expect(statusText).toHaveText(/找到解法|已產生|Optimal solution|Kociemba solution|LBL tutorial/);
 
-    const nextBtn = page.locator('#controlPanel .playback-controls button').nth(3);
+    const controlsScope = isMobile ? '#controlPanel .playback-controls' : '.card-hud';
+    if (!isMobile) {
+      await expect(page.locator('#controlPanel .playback-controls')).toBeHidden();
+    }
+    const nextBtn = page.locator(`${controlsScope} button`).nth(3);
     await expect(nextBtn).toBeVisible();
 
     if (isMobile) {

@@ -34,9 +34,9 @@ export class PlaybackControls {
   }
 
   render() {
-    // Integrated 4-button horizontal grid
+    // Integrated 4-button horizontal grid (mobile only; desktop uses FloatingSolverCard)
     this.wrapper = createElement('div', {
-      className: 'playback-controls grid grid-cols-4 gap-1.5 sm:gap-2 w-full select-none'
+      className: 'playback-controls grid md:hidden grid-cols-4 gap-1.5 sm:gap-2 w-full select-none'
     });
 
     // 1. Reset Button [ ↺ 重設 ]
@@ -102,7 +102,7 @@ export class PlaybackControls {
     this.nextBtn.disabled = this.disabled || this.playing;
     this.prevBtn.disabled = this.disabled || this.playing;
     this.resetBtn.disabled = this.disabled || this.playing;
-    this.autoBtn.disabled = this.disabled;
+    this.autoBtn.disabled = this.disabled && !this.playing;
     this.autoBtn.setAttribute('aria-pressed', this.playing ? 'true' : 'false');
 
     if (this.playing) {

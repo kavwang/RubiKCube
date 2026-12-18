@@ -84,9 +84,36 @@ export class StepsList {
       className: 'flex flex-col gap-1 list-none p-0 m-0'
     });
 
+    this.emptyStateEl = createElement('div', {
+      className: 'py-8 px-4 text-center flex flex-col items-center justify-center gap-2 text-text-secondary'
+    }, [
+      this.createEmptyIcon(),
+      createElement('p', {
+        className: 'text-xs leading-relaxed m-0',
+        'data-i18n': 'common.stepsEmptyHint'
+      }, [i18n.t('common.stepsEmptyHint')])
+    ]);
+
     this.listContainer.appendChild(this.listEl);
+    this.listContainer.appendChild(this.emptyStateEl);
     this.wrapper.appendChild(this.listContainer);
     this.container.appendChild(this.wrapper);
+  }
+
+  createEmptyIcon() {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.6');
+    svg.setAttribute('class', 'w-7 h-7 opacity-45');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('d', 'M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9');
+    svg.appendChild(path);
+    return svg;
   }
 
   renderList() {
@@ -95,9 +122,13 @@ export class StepsList {
 
     if (this.moves.length === 0) {
       this.counter.textContent = '0 / 0';
+      this.emptyStateEl?.classList.remove('hidden');
+      this.listEl.classList.add('hidden');
       return;
     }
 
+    this.emptyStateEl?.classList.add('hidden');
+    this.listEl.classList.remove('hidden');
     this.counter.textContent = `${this.currentStep} / ${this.moves.length}`;
 
     this.moves.forEach((move, idx) => {
@@ -119,6 +150,10 @@ export class StepsList {
       const token = spaceIdx !== -1 ? desc.slice(0, spaceIdx) : desc;
       const detail = spaceIdx !== -1 ? desc.slice(spaceIdx + 1).replace(/^\(|\)$/g, '') : '';
 
+      const nextTag = createElement('span', {
+        className: 'hidden px-1.5 py-0.5 rounded text-[10px] font-bold bg-accent-blue/15 text-accent-blue shrink-0'
+      }, [i18n.t('common.nextBadge')]);
+
       const btn = createElement('button', {
         type: 'button',
         className: 'w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer bg-transparent border-0 text-inherit',
@@ -132,13 +167,14 @@ export class StepsList {
         }, [token]),
         createElement('span', {
           className: 'flex-1 truncate text-text-secondary'
-        }, [detail])
+        }, [detail]),
+        nextTag
       ]);
       const li = createElement('li', {
         className: 'rounded-xl transition-all duration-200 hover:bg-black/10 dark:hover:bg-white/10 text-text-secondary border border-transparent'
       }, [btn]);
 
-      this.stepElements.push(li);
+      this.stepElements.push({ li, btn, nextTag });
       this.listEl.appendChild(li);
     });
 
@@ -148,21 +184,37 @@ export class StepsList {
   updateActiveStep() {
     this.counter.textContent = `${this.currentStep} / ${this.moves.length}`;
 
-    this.stepElements.forEach((el, idx) => {
-      const btn = el.querySelector('button');
-      if (idx === this.currentStep - 1) {
-        el.classList.add('bg-accent-blue/15', 'text-accent-blue', 'border-accent-blue/20', 'font-semibold');
-        el.classList.remove('text-text-secondary');
-        if (btn) btn.setAttribute('aria-current', 'step');
+    this.stepElements.forEach(({ li, btn, nextTag }, idx) => {
+      const isCompletedCurrent = idx === this.currentStep - 1;
+      const isUpcoming = idx === this.currentStep;
 
-        // Scroll active step into view smoothly only if container is visible (not collapsed)
+      li.classList.remove(
+        'bg-accent-blue/15',
+        'bg-accent-blue/5',
+        'text-accent-blue',
+        'border-accent-blue/20',
+        'border-accent-blue/30',
+        'font-semibold'
+      );
+
+      if (isCompletedCurrent) {
+        li.classList.add('bg-accent-blue/15', 'text-accent-blue', 'border-accent-blue/20', 'font-semibold');
+        li.classList.remove('text-text-secondary');
+        btn.setAttribute('aria-current', 'step');
+
         if (this.listContainer && this.listContainer.clientHeight > 0) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          li.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
+      } else if (isUpcoming) {
+        li.classList.add('bg-accent-blue/5', 'border-accent-blue/30', 'text-text-secondary');
+        btn.removeAttribute('aria-current');
       } else {
-        el.classList.remove('bg-accent-blue/15', 'text-accent-blue', 'border-accent-blue/20', 'font-semibold');
-        el.classList.add('text-text-secondary');
-        if (btn) btn.removeAttribute('aria-current');
+        li.classList.add('text-text-secondary');
+        btn.removeAttribute('aria-current');
+      }
+
+      if (nextTag) {
+        nextTag.classList.toggle('hidden', !isUpcoming);
       }
     });
   }

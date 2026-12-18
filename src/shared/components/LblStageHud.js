@@ -21,7 +21,7 @@ export class LblStageHud {
       "aria-live": "polite",
       className: [
         "hidden pointer-events-none select-none z-20",
-        "absolute top-[50px] left-3 right-3 sm:top-3 sm:left-3 sm:right-auto sm:max-w-[300px]",
+        "absolute top-3 left-3 right-14 sm:right-auto sm:max-w-[300px]",
         "px-3 py-2 rounded-xl border border-border-primary",
         "bg-surface-panel/80 backdrop-blur-md shadow-sm transition-all duration-300"
       ].join(" ")

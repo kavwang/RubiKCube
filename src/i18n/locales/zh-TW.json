@@ -57,7 +57,18 @@
     "formulaPlaceholder": "例：R U R' U' F2",
     "applyFormula": "套用打亂",
     "themeToggle": "切換主題",
-    "langToggle": "Language"
+    "langToggle": "Language",
+    "sectionInput": "快速輸入",
+    "sectionManual": "手動調整",
+    "solverMethodLabel": "解法模式",
+    "skinMenu": "外觀材質",
+    "turnModeHint": "滑動 3D 方塊即可轉層（點選色票切回塗色）",
+    "nextMoveHint": "下一步：{{desc}}",
+    "nextBadge": "下一步",
+    "stepsEmptyHint": "先打亂或塗色方塊，再點擊下方「開始求解」即可產生步驟教學",
+    "backToEdit": "返回編輯方塊",
+    "size2x2": "2×2",
+    "size3x3": "3×3"
   },
   "solver": {
     "lbl": "LBL 分層解法",

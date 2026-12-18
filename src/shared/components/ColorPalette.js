@@ -13,8 +13,18 @@ export const PALETTE_COLORS = {
 export class ColorPalette {
   constructor(container, options = {}) {
     this.container = container;
-    this.options = options; // onColorSelect, activeColor
+    this.options = options; // onColorSelect, activeColor, size
+    this.size = options.size || 3;
+    this.targetCount = this.size * this.size;
     this.activeColor = options.activeColor || 'U';
+    this.counts = {
+      U: this.targetCount,
+      R: this.targetCount,
+      F: this.targetCount,
+      D: this.targetCount,
+      L: this.targetCount,
+      B: this.targetCount
+    };
     this.buttons = {};
     this.compactButtons = {};
     this.init();
@@ -33,9 +43,45 @@ export class ColorPalette {
     }
   }
 
+  setDimmed(dimmed) {
+    if (!this.paletteEl) return;
+    this.paletteEl.classList.toggle('opacity-50', Boolean(dimmed));
+  }
+
+  updateCounts(stickerState) {
+    const nextCounts = { U: 0, R: 0, F: 0, D: 0, L: 0, B: 0 };
+    if (stickerState && typeof stickerState.values === 'function') {
+      for (const face of stickerState.values()) {
+        if (face && Object.prototype.hasOwnProperty.call(nextCounts, face)) {
+          nextCounts[face] += 1;
+        }
+      }
+    }
+    this.counts = nextCounts;
+    this.renderCounts();
+  }
+
+  renderCounts() {
+    Object.entries(this.buttons).forEach(([key, { countBadge }]) => {
+      if (!countBadge) return;
+      const count = this.counts[key] ?? 0;
+      const isComplete = count === this.targetCount;
+      countBadge.textContent = `${count}/${this.targetCount}`;
+      countBadge.className = isComplete
+        ? 'color-count-badge ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded-md tabular-nums shrink-0 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 font-semibold'
+        : 'color-count-badge ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded-md tabular-nums shrink-0 text-amber-600 dark:text-amber-400 bg-amber-500/15 font-bold';
+    });
+
+    Object.entries(this.compactButtons).forEach(([key, { btn }]) => {
+      const info = PALETTE_COLORS[key];
+      const count = this.counts[key] ?? 0;
+      btn.setAttribute('aria-label', `${i18n.t(info.nameKey)} (${count}/${this.targetCount})`);
+    });
+  }
+
   render() {
     this.paletteEl = createElement('div', {
-      className: 'grid grid-cols-3 gap-1.5 sm:gap-2 w-full color-palette-grid',
+      className: 'grid grid-cols-3 gap-1.5 sm:gap-2 w-full color-palette-grid transition-opacity duration-200',
       role: 'radiogroup',
       'aria-label': i18n.t('colors.palette') || 'Color Palette'
     });
@@ -60,7 +106,13 @@ export class ColorPalette {
       const label = createElement('span', {
         className: 'text-xs font-medium text-text-primary truncate'
       }, [
-        `${i18n.t(info.nameKey)} (${key})`
+        i18n.t(info.nameKey)
+      ]);
+
+      const countBadge = createElement('span', {
+        className: 'color-count-badge ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded-md tabular-nums shrink-0 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 font-semibold'
+      }, [
+        `${this.counts[key]}/${this.targetCount}`
       ]);
 
       const isSelected = key === this.activeColor;
@@ -69,18 +121,20 @@ export class ColorPalette {
         type: 'button',
         role: 'radio',
         'aria-checked': isSelected ? 'true' : 'false',
-        className: 'btn-apple touch-target-expand flex items-center justify-start gap-2 px-2.5 py-2 rounded-xl border border-border-primary hover:border-accent-blue/30 transition-all duration-200',
+        className: 'btn-apple touch-target-expand flex items-center justify-start gap-1.5 px-2 py-2 rounded-xl border border-border-primary hover:border-accent-blue/30 transition-all duration-200',
         onclick: () => this.select(key)
       }, [
         swatch,
-        label
+        label,
+        countBadge
       ]);
 
-      this.buttons[key] = { btn, swatch, label, checkmark };
+      this.buttons[key] = { btn, swatch, label, countBadge, checkmark };
       this.paletteEl.appendChild(btn);
     });
 
     this.updateUI();
+    this.renderCounts();
     this.container.appendChild(this.paletteEl);
   }
 
@@ -103,11 +157,12 @@ export class ColorPalette {
         style: { backgroundColor: info.hex }
       }, [checkmark]);
 
+      const count = this.counts[key] ?? 0;
       const btn = createElement('button', {
         type: 'button',
         role: 'radio',
         'aria-checked': key === this.activeColor ? 'true' : 'false',
-        'aria-label': `${i18n.t(info.nameKey)} (${key})`,
+        'aria-label': `${i18n.t(info.nameKey)} (${count}/${this.targetCount})`,
         className: 'touch-target-expand flex items-center justify-center h-9 rounded-xl border border-transparent bg-transparent cursor-pointer transition-all',
         onclick: () => this.select(key)
       }, [swatch]);
@@ -171,11 +226,8 @@ export class ColorPalette {
   updateLabels() {
     Object.entries(this.buttons).forEach(([key, { label }]) => {
       const info = PALETTE_COLORS[key];
-      label.textContent = `${i18n.t(info.nameKey)} (${key})`;
+      label.textContent = i18n.t(info.nameKey);
     });
-    Object.entries(this.compactButtons).forEach(([key, { btn }]) => {
-      const info = PALETTE_COLORS[key];
-      btn.setAttribute('aria-label', `${i18n.t(info.nameKey)} (${key})`);
-    });
+    this.renderCounts();
   }
 }

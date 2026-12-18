@@ -12,6 +12,7 @@ export class FloatingSolverCard {
     this.moves = [];
     this.phases = [];
     this.playing = false;
+    this.disabled = false;
     this._hideTimer = null;
     this.init();
   }
@@ -36,6 +37,11 @@ export class FloatingSolverCard {
   setPlaying(playing) {
     this.playing = playing;
     this.updatePlayState();
+  }
+
+  setDisabled(disabled) {
+    this.disabled = Boolean(disabled);
+    this.syncDisabledState();
   }
 
   show(visible) {
@@ -167,6 +173,8 @@ export class FloatingSolverCard {
 
     this.autoBtn = createElement('button', {
       className: 'btn-apple border border-border-primary shrink-0 touch-target-expand',
+      title: i18n.t('common.autoPlay'),
+      'aria-pressed': 'false',
       style: {
         height: '36px',
         padding: '0 12px',
@@ -183,8 +191,8 @@ export class FloatingSolverCard {
 
     controlsContainer.appendChild(this.resetBtn);
     controlsContainer.appendChild(this.prevBtn);
-    controlsContainer.appendChild(this.nextBtn);
     controlsContainer.appendChild(this.autoBtn);
+    controlsContainer.appendChild(this.nextBtn);
     this.el.appendChild(controlsContainer);
 
     // Micro progress bar (2.5px) along the bottom edge
@@ -237,19 +245,21 @@ export class FloatingSolverCard {
       }
     }
 
-    // Update Move Instruction text
-    if (this.currentStep === 0) {
-      this.moveCodeEl.textContent = i18n.t('common.start') || 'START';
-      this.moveCodeEl.className = 'text-xs font-bold text-text-secondary tracking-wide shrink-0';
-      this.moveDescEl.textContent = i18n.t('common.readyToStep') || 'Tap Next to start';
-    } else {
-      const move = this.moves[this.currentStep - 1];
-      const desc = describeMove(move, i18n);
+    // Update Move Instruction text (always synced to the NEXT move matching 3D arrow)
+    if (this.currentStep < this.moves.length) {
+      const nextMove = this.moves[this.currentStep];
+      const desc = describeMove(nextMove, i18n);
       const spaceIdx = desc.indexOf(' ');
-      
-      this.moveCodeEl.textContent = spaceIdx !== -1 ? desc.substring(0, spaceIdx) : desc;
-      this.moveCodeEl.className = 'text-sm font-extrabold text-accent-blue tracking-wide shrink-0';
-      this.moveDescEl.textContent = spaceIdx !== -1 ? desc.substring(spaceIdx + 1) : '';
+      const token = spaceIdx !== -1 ? desc.slice(0, spaceIdx) : desc;
+      const detail = spaceIdx !== -1 ? desc.slice(spaceIdx + 1).replace(/^\(|\)$/g, '') : '';
+
+      this.moveCodeEl.textContent = token;
+      this.moveCodeEl.className = 'text-sm font-extrabold font-mono text-accent-blue tracking-wide shrink-0';
+      this.moveDescEl.textContent = i18n.t('common.nextMoveHint', { desc: detail });
+    } else {
+      this.moveCodeEl.textContent = '✓';
+      this.moveCodeEl.className = 'text-sm font-extrabold text-emerald-500 shrink-0';
+      this.moveDescEl.textContent = i18n.t('lblStage.allSolved');
     }
 
     // Toggle disabled state of buttons
@@ -277,9 +287,12 @@ export class FloatingSolverCard {
 
   syncDisabledState() {
     if (!this.resetBtn) return;
-    this.resetBtn.disabled = (this.currentStep === 0) || this.playing;
-    this.prevBtn.disabled = (this.currentStep === 0) || this.playing;
-    this.nextBtn.disabled = (this.currentStep >= this.moves.length) || this.playing;
+    this.resetBtn.disabled = this.disabled || (this.currentStep === 0) || this.playing;
+    this.prevBtn.disabled = this.disabled || (this.currentStep === 0) || this.playing;
+    this.nextBtn.disabled = this.disabled || (this.currentStep >= this.moves.length) || this.playing;
+    if (this.autoBtn) {
+      this.autoBtn.disabled = (this.disabled && !this.playing) || (this.currentStep >= this.moves.length && !this.playing);
+    }
   }
 
   updatePlayState() {
@@ -288,10 +301,12 @@ export class FloatingSolverCard {
     this.autoBtn.setAttribute('aria-pressed', this.playing ? 'true' : 'false');
     if (this.playing) {
       if (label) label.textContent = i18n.t('common.stopPlay');
+      this.autoBtn.title = i18n.t('common.stopPlay');
       this.autoBtn.classList.add('text-red-500', 'border-red-500/20', 'bg-red-500/5', 'dark:bg-red-500/10');
       this.autoBtn.classList.remove('bg-black/5', 'dark:bg-white/10');
     } else {
       if (label) label.textContent = i18n.t('common.autoPlay');
+      this.autoBtn.title = i18n.t('common.autoPlay');
       this.autoBtn.classList.remove('text-red-500', 'border-red-500/20', 'bg-red-500/5', 'dark:bg-red-500/10');
       this.autoBtn.classList.add('bg-black/5', 'dark:bg-white/10');
     }
@@ -303,6 +318,7 @@ export class FloatingSolverCard {
     if (!this.el) return;
     const label = this.autoBtn.querySelector('span');
     if (label) label.textContent = this.playing ? i18n.t('common.stopPlay') : i18n.t('common.autoPlay');
+    this.autoBtn.title = this.playing ? i18n.t('common.stopPlay') : i18n.t('common.autoPlay');
     this.resetBtn.title = i18n.t('common.resetPlay');
     this.prevBtn.title = i18n.t('common.prevStep');
     this.nextBtn.title = i18n.t('common.nextStep');

@@ -8,6 +8,8 @@ export class Panel {
     this.collapsed = false;
     this.footerVisible = true;
     this._touchStartY = null;
+    this._isDraggingSheet = false;
+    this._didDragMove = false;
     this.init();
   }
 
@@ -32,7 +34,7 @@ export class Panel {
   render() {
     this.panelEl = createElement('section', {
       id: 'controlPanel',
-      className: 'panel-apple flex flex-col w-full md:w-[400px] lg:w-[420px] md:h-full z-40 rounded-t-3xl md:rounded-none md:border-r border-b-0 overflow-hidden transition-all duration-300'
+      className: 'panel-apple flex flex-col w-full md:w-[380px] lg:w-[400px] md:h-full z-40 rounded-t-3xl md:rounded-2xl border border-b-0 md:border-b overflow-hidden transition-all duration-300'
     });
 
     // Sheet top handle + header bar
@@ -45,19 +47,52 @@ export class Panel {
       className: 'md:hidden flex justify-center pb-2 cursor-grab active:cursor-grabbing touch-none',
       ontouchstart: (e) => {
         this._touchStartY = e.touches?.[0]?.clientY ?? null;
+        this._isDraggingSheet = this._touchStartY !== null;
+        this._didDragMove = false;
+        if (this._isDraggingSheet) {
+          this.panelEl.style.transition = 'none';
+        }
+      },
+      ontouchmove: (e) => {
+        if (!this._isDraggingSheet || this._touchStartY === null) return;
+        const currentY = e.touches?.[0]?.clientY ?? this._touchStartY;
+        const dy = currentY - this._touchStartY;
+        if (Math.abs(dy) > 10) {
+          this._didDragMove = true;
+        }
+        if (!this.collapsed && dy > 0) {
+          this.panelEl.style.transform = `translateY(${Math.min(220, dy)}px)`;
+        } else if (this.collapsed && dy < 0) {
+          this.panelEl.style.transform = `translateY(${Math.max(-18, dy * 0.25)}px)`;
+        }
       },
       ontouchend: (e) => {
         if (this._touchStartY === null) return;
         const endY = e.changedTouches?.[0]?.clientY ?? this._touchStartY;
         const dy = endY - this._touchStartY;
         this._touchStartY = null;
+        this._isDraggingSheet = false;
+        this.panelEl.style.transition = '';
+        this.panelEl.style.transform = '';
         if (dy > 36 && !this.collapsed) {
           this.setCollapsed(true);
         } else if (dy < -36 && this.collapsed) {
           this.setCollapsed(false);
         }
       },
-      onclick: () => this.toggle()
+      ontouchcancel: () => {
+        this._touchStartY = null;
+        this._isDraggingSheet = false;
+        this.panelEl.style.transition = '';
+        this.panelEl.style.transform = '';
+      },
+      onclick: () => {
+        if (this._didDragMove) {
+          this._didDragMove = false;
+          return;
+        }
+        this.toggle();
+      }
     }, [
       createElement('span', { className: 'sheet-handle-pill' })
     ]);
@@ -130,12 +165,12 @@ export class Panel {
     if (!this.panelEl) return;
 
     if (this.collapsed) {
-      this.panelEl.classList.remove('max-h-[64dvh]');
+      this.panelEl.classList.remove('max-h-[52dvh]');
       this.contentEl.classList.add('hidden', 'md:flex');
       this.collapsedDockEl.classList.remove('hidden');
       this.toggleBtn.setAttribute('aria-expanded', 'false');
     } else {
-      this.panelEl.classList.add('max-h-[64dvh]', 'md:max-h-none');
+      this.panelEl.classList.add('max-h-[52dvh]', 'md:max-h-none');
       this.contentEl.classList.remove('hidden', 'md:flex');
       this.collapsedDockEl.classList.add('hidden');
       this.toggleBtn.setAttribute('aria-expanded', 'true');

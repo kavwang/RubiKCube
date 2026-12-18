@@ -54,10 +54,15 @@ test.describe('2x2 Solver Page', () => {
 
     await expect(statusText).toHaveText(/找到解法|已產生|Optimal solution|LBL tutorial/);
 
-    // Playback controls & StatusBar remain visible even when mobile sheet auto-collapses
-    const nextBtn = page.locator('#controlPanel .playback-controls button').nth(3);
-    const prevBtn = page.locator('#controlPanel .playback-controls button').nth(1);
-    const resetBtn = page.locator('#controlPanel .playback-controls button').nth(0);
+    // Playback controls: mobile uses bottom sheet playback grid, desktop uses unified FloatingSolverCard
+    const controlsScope = isMobile ? '#controlPanel .playback-controls' : '.card-hud';
+    if (!isMobile) {
+      await expect(page.locator('#controlPanel .playback-controls')).toBeHidden();
+    }
+
+    const resetBtn = page.locator(`${controlsScope} button`).nth(0);
+    const prevBtn = page.locator(`${controlsScope} button`).nth(1);
+    const nextBtn = page.locator(`${controlsScope} button`).nth(3);
 
     await expect(nextBtn).toBeVisible();
     await expect(prevBtn).toBeVisible();

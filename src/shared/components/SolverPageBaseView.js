@@ -22,6 +22,7 @@ export class SolverPageBaseView {
     this.config = config; // { size, titleKey, method2Key, initialStatusKey, hasScrambleInput }
     this.callbacks = controllerCallbacks;
     this._currentMode = 'edit';
+    this._hasSolution = false;
     this._moves = [];
     this._phases = [];
     this._currentStep = 0;
@@ -36,12 +37,14 @@ export class SolverPageBaseView {
 
     new AppHeader(headerContainer, {
       titleKey: this.config.titleKey,
-      showBackBtn: true
+      showBackBtn: true,
+      activeSize: this.config.size
     });
 
     this.panel = new Panel(panelContainer, {
       titleKey: this.config.titleKey,
       onToggleCollapse: (collapsed) => {
+        this.syncFooterVisibility();
         this.callbacks.onPanelCollapse?.(collapsed);
       }
     });
@@ -63,7 +66,14 @@ export class SolverPageBaseView {
       className: 'flex flex-col gap-2.5 w-full'
     });
 
-    // 2x2 Quick Action Grid: Scan + Random on row 1
+    // Section 1: Quick Input (Scan + Random + Scramble Formula)
+    this.editPanelEl.appendChild(
+      createElement('div', {
+        className: 'text-[11px] font-semibold text-text-secondary tracking-wider uppercase px-0.5 leading-none',
+        'data-i18n': 'common.sectionInput'
+      }, [i18n.t('common.sectionInput')])
+    );
+
     const primaryActionsRow = createElement('div', {
       className: 'grid grid-cols-2 gap-2 w-full'
     });
@@ -97,6 +107,17 @@ export class SolverPageBaseView {
       });
     }
 
+    // Section 2: Manual Edit (Tool Mode + Turn Hint + Palette + Reset/Clear + 2D Net)
+    this.editPanelEl.appendChild(
+      createElement('div', { className: 'h-px bg-border-primary/80 my-0.5' })
+    );
+    this.editPanelEl.appendChild(
+      createElement('div', {
+        className: 'text-[11px] font-semibold text-text-secondary tracking-wider uppercase px-0.5 leading-none',
+        'data-i18n': 'common.sectionManual'
+      }, [i18n.t('common.sectionManual')])
+    );
+
     // Interaction Tool Mode (Paint vs Swipe-Turn Layer)
     this.toolControl = new SegmentedControl(this.editPanelEl, {
       segments: [
@@ -105,15 +126,27 @@ export class SolverPageBaseView {
       ],
       activeId: 'paint',
       onChange: (tool) => {
+        const isTurn = tool === 'turn';
+        this.palette?.setDimmed(isTurn);
+        this.turnModeHintEl?.classList.toggle('hidden', !isTurn);
         this.callbacks.onToolModeChange?.(tool);
       }
     });
 
-    // Color Palette
+    this.turnModeHintEl = createElement('p', {
+      className: 'hidden text-[11px] text-accent-blue bg-accent-blue/10 border border-accent-blue/20 rounded-lg px-2.5 py-1.5 m-0 leading-snug',
+      'data-i18n': 'common.turnModeHint'
+    }, [i18n.t('common.turnModeHint')]);
+    this.editPanelEl.appendChild(this.turnModeHintEl);
+
+    // Color Palette with live sticker counts
     this.palette = new ColorPalette(this.editPanelEl, {
+      size: this.config.size || 3,
       activeColor: 'U',
       onColorSelect: (colorKey) => {
         this.toolControl.setActive('paint');
+        this.palette?.setDimmed(false);
+        this.turnModeHintEl?.classList.add('hidden');
         this.callbacks.onToolModeChange?.('paint');
         this.callbacks.onColorSelect?.(colorKey);
       }
@@ -150,12 +183,6 @@ export class SolverPageBaseView {
       onCellClick: (slotKey) => this.callbacks.onNetCellClick?.(slotKey)
     });
 
-    // Cube Appearance Skin Selector (Classic / Stickerless / Carbon)
-    this.skinSelector = new SkinSelector(this.editPanelEl, {
-      activeSkin: getSavedSkin(),
-      onChange: (skin) => this.callbacks.onSkinChange?.(skin)
-    });
-
     this.panel.appendChild(this.editPanelEl);
 
     // --- Solve Panel ---
@@ -168,6 +195,7 @@ export class SolverPageBaseView {
       method2Key: this.config.method2Key,
       activeMethod: 'lbl',
       onChange: (method) => {
+        this.editSolverToggle?.setMethod(method);
         this.callbacks.onSolverMethodChange?.(method);
       }
     });
@@ -234,10 +262,24 @@ export class SolverPageBaseView {
     this.collapsedSolveDock.appendChild(mobileProgressTrack);
     this.panel.collapsedDockEl.appendChild(this.collapsedSolveDock);
 
-    // --- Sticky Footer (StatusBar + Primary Solve Button or Playback Controls) ---
+    // --- Sticky Footer (StatusBar + Pre-solve SolverToggle + Primary Solve / Playback Controls) ---
     this.statusBar = new StatusBar(this.panel.footerEl, {
       initialKey: this.config.initialStatusKey
     });
+
+    this.preSolveToggleWrap = createElement('div', {
+      className: 'w-full'
+    });
+    this.editSolverToggle = new SolverToggle(this.preSolveToggleWrap, {
+      method1Key: 'solver.lbl',
+      method2Key: this.config.method2Key,
+      activeMethod: 'lbl',
+      onChange: (method) => {
+        this.solverToggle?.setMethod(method);
+        this.callbacks.onSolverMethodChange?.(method);
+      }
+    });
+    this.panel.footerEl.appendChild(this.preSolveToggleWrap);
 
     this.solveBtn = createElement('button', {
       type: 'button',
@@ -248,6 +290,15 @@ export class SolverPageBaseView {
     ]);
     this.panel.footerEl.appendChild(this.solveBtn);
 
+    this.backToEditBtn = createElement('button', {
+      type: 'button',
+      className: 'hidden btn-apple touch-target-expand items-center justify-center gap-1.5 h-10 text-xs font-semibold rounded-xl border border-border-primary w-full',
+      onclick: () => this.callbacks.onModeChange?.('edit')
+    }, [
+      createElement('span', { 'data-i18n': 'common.backToEdit' }, [i18n.t('common.backToEdit')])
+    ]);
+    this.panel.footerEl.appendChild(this.backToEditBtn);
+
     this.playbackControls = new PlaybackControls(this.panel.footerEl, {
       onReset: () => this.callbacks.onResetPlay?.(),
       onPrev: () => this.callbacks.onPlayPrev?.(),
@@ -257,11 +308,27 @@ export class SolverPageBaseView {
 
     this.panel.showFooter(true);
     this.playbackControls.show(false);
+    this.syncFooterVisibility();
 
-    // --- 3D Viewport Toolbar (Flip Back + Reset View) & Desktop HUD ---
+    // --- 3D Viewport Toolbar (Flip Back + Reset View + Skin Popover + Debug FPS) & Desktop HUD ---
     const viewerEl = byId('viewer', this.doc);
     const viewerSection = viewerEl.parentElement;
+    const viewportToolbarEl = byId('viewportToolbar', this.doc);
+    const fpsCounterEl = byId('fpsCounter', this.doc);
     this.ambientGlowEl = byId('ambientGlow', this.doc);
+
+    const searchParams = new URLSearchParams(window.location.search);
+    if (fpsCounterEl && (searchParams.has('debug') || searchParams.has('fps'))) {
+      fpsCounterEl.classList.remove('hidden');
+    }
+
+    if (viewportToolbarEl) {
+      this.skinSelector = new SkinSelector(viewportToolbarEl, {
+        activeSkin: getSavedSkin(),
+        insertBeforeEl: fpsCounterEl,
+        onChange: (skin) => this.callbacks.onSkinChange?.(skin)
+      });
+    }
 
     this.flipViewBtn = byId('flipViewBtn', this.doc);
     if (this.flipViewBtn) {
@@ -291,6 +358,25 @@ export class SolverPageBaseView {
     });
   }
 
+  setSolverMethod(method) {
+    this.solverToggle?.setMethod(method);
+    this.editSolverToggle?.setMethod(method);
+  }
+
+  syncFooterVisibility() {
+    const showSolveCta = this._currentMode === 'edit' || !this._hasSolution;
+    const hidePreSolveToggle = !showSolveCta || (this.panel.collapsed && this._currentMode === 'edit');
+
+    this.solveBtn?.classList.toggle('hidden', !showSolveCta);
+    this.preSolveToggleWrap?.classList.toggle('hidden', hidePreSolveToggle);
+
+    const showBackToEdit = this._currentMode === 'solve' && this._hasSolution;
+    if (this.backToEditBtn) {
+      this.backToEditBtn.classList.add('hidden');
+      this.backToEditBtn.classList.toggle('md:flex', showBackToEdit);
+    }
+  }
+
   updateFlipButtonLabel(isBack) {
     if (!this.flipViewBtn) return;
     const key = isBack ? 'common.flipFront' : 'common.flipBack';
@@ -311,6 +397,7 @@ export class SolverPageBaseView {
 
   updateCubeNet(stickerState) {
     this.cubeNet?.setState(stickerState);
+    this.palette?.updateCounts(stickerState);
   }
 
   updateLblStage(payload) {
@@ -319,6 +406,7 @@ export class SolverPageBaseView {
 
   setMode(mode, hasSolution) {
     this._currentMode = mode;
+    this._hasSolution = Boolean(hasSolution);
     this.modeControl.setActive(mode);
 
     if (mode === 'edit') {
@@ -326,7 +414,6 @@ export class SolverPageBaseView {
       this.solvePanelEl.classList.add('hidden');
       this.collapsedEditDock.classList.remove('hidden');
       this.collapsedSolveDock.classList.add('hidden');
-      this.solveBtn.classList.remove('hidden');
       this.playbackControls.show(false);
       this.floatingCard.show(false);
     } else {
@@ -334,10 +421,10 @@ export class SolverPageBaseView {
       this.editPanelEl.classList.add('hidden');
       this.collapsedEditDock.classList.add('hidden');
       this.collapsedSolveDock.classList.toggle('hidden', !hasSolution);
-      this.solveBtn.classList.toggle('hidden', hasSolution);
       this.playbackControls.show(hasSolution);
       this.floatingCard.show(hasSolution);
     }
+    this.syncFooterVisibility();
   }
 
   setPanelCollapsed(collapsed) {
@@ -353,8 +440,9 @@ export class SolverPageBaseView {
   }
 
   updateControlsState(animationBusy, hasSolution, playing, currentStep) {
+    this._hasSolution = Boolean(hasSolution);
     const elementsToDisable = [
-      this.cameraScanBtn, this.randomBtn, this.fillSolvedBtn, this.clearBtn, this.solveBtn
+      this.cameraScanBtn, this.randomBtn, this.fillSolvedBtn, this.clearBtn, this.solveBtn, this.backToEditBtn
     ];
     elementsToDisable.forEach((el) => {
       if (el) el.disabled = animationBusy;
@@ -362,16 +450,17 @@ export class SolverPageBaseView {
     this.scrambleBar?.setDisabled(animationBusy);
 
     if (this._currentMode === 'solve') {
-      this.solveBtn.classList.toggle('hidden', hasSolution);
       this.playbackControls.show(hasSolution);
       this.collapsedSolveDock.classList.toggle('hidden', !hasSolution);
     }
+    this.syncFooterVisibility();
 
     this.playbackControls.setDisabled(!hasSolution || animationBusy);
     this.playbackControls.setPlaying(playing);
     this.playbackControls.updateUI();
 
     if (this.floatingCard) {
+      this.floatingCard.setDisabled(!hasSolution || animationBusy);
       this.floatingCard.setCurrentStep(currentStep);
       this.floatingCard.setPlaying(playing);
     }
@@ -381,6 +470,7 @@ export class SolverPageBaseView {
     this._moves = solutionMoves;
     this._phases = solutionPhases || [];
     this._currentStep = currentStep;
+    this._hasSolution = solutionMoves.length > 0;
     this.phaseBar.setPhases(solutionPhases, solutionMoves.length, currentStep);
     this.stepsList.setSteps(solutionMoves, solutionPhases, currentStep);
     this.floatingCard.setSteps(solutionMoves, currentStep, solutionPhases);
@@ -400,6 +490,7 @@ export class SolverPageBaseView {
     this._moves = [];
     this._phases = [];
     this._currentStep = 0;
+    this._hasSolution = false;
     this.phaseBar.setPhases([], 0, 0);
     this.stepsList.setSteps([], []);
     this.floatingCard.setSteps([], 0, []);
@@ -429,6 +520,7 @@ export class SolverPageBaseView {
       this.mobilePhaseBadge?.classList.add('hidden');
       this.mobileStepBadge.textContent = '0/0';
       this.mobileMoveCode.textContent = '-';
+      this.mobileMoveCode.className = 'text-sm font-extrabold font-mono text-accent-blue shrink-0';
       this.mobileMoveDesc.textContent = i18n.t('status.solveReady');
       this.mobileProgressFill.style.width = '0%';
       return;
@@ -448,15 +540,19 @@ export class SolverPageBaseView {
     const pct = Math.min(100, Math.max(0, (this._currentStep / total) * 100));
     this.mobileProgressFill.style.width = `${pct}%`;
 
-    if (this._currentStep === 0) {
-      this.mobileMoveCode.textContent = i18n.t('common.start');
-      this.mobileMoveDesc.textContent = i18n.t('common.readyToStep');
-    } else {
-      const move = this._moves[this._currentStep - 1];
-      const desc = describeMove(move, i18n);
+    if (this._currentStep < total) {
+      const nextMove = this._moves[this._currentStep];
+      const desc = describeMove(nextMove, i18n);
       const spaceIdx = desc.indexOf(' ');
-      this.mobileMoveCode.textContent = spaceIdx !== -1 ? desc.slice(0, spaceIdx) : desc;
-      this.mobileMoveDesc.textContent = spaceIdx !== -1 ? desc.slice(spaceIdx + 1).replace(/^\(|\)$/g, '') : '';
+      const token = spaceIdx !== -1 ? desc.slice(0, spaceIdx) : desc;
+      const detail = spaceIdx !== -1 ? desc.slice(spaceIdx + 1).replace(/^\(|\)$/g, '') : '';
+      this.mobileMoveCode.textContent = token;
+      this.mobileMoveCode.className = 'text-sm font-extrabold font-mono text-accent-blue shrink-0';
+      this.mobileMoveDesc.textContent = i18n.t('common.nextMoveHint', { desc: detail });
+    } else {
+      this.mobileMoveCode.textContent = '✓';
+      this.mobileMoveCode.className = 'text-sm font-extrabold text-emerald-500 shrink-0';
+      this.mobileMoveDesc.textContent = i18n.t('lblStage.allSolved');
     }
   }
 

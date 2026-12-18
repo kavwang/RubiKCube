@@ -57,7 +57,18 @@
     "formulaPlaceholder": "e.g., R U R' U' F2",
     "applyFormula": "Apply Scramble",
     "themeToggle": "Toggle Theme",
-    "langToggle": "Language"
+    "langToggle": "Language",
+    "sectionInput": "Quick Input",
+    "sectionManual": "Manual Edit",
+    "solverMethodLabel": "Solver Method",
+    "skinMenu": "Cube Skin",
+    "turnModeHint": "Swipe 3D cube to turn layers (tap a color to paint)",
+    "nextMoveHint": "Next: {{desc}}",
+    "nextBadge": "Next",
+    "stepsEmptyHint": "Scramble or paint the cube first, then click Solve below to generate steps",
+    "backToEdit": "Back to Edit",
+    "size2x2": "2×2",
+    "size3x3": "3×3"
   },
   "solver": {
     "lbl": "LBL Layer Method",

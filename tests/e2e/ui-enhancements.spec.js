@@ -79,7 +79,8 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
     }
   });
 
-  test('Playback Controls should be integrated 4-button horizontal grid with uniform height', async ({ page }) => {
+  test('Playback Controls should be unified 4-button layout on mobile and desktop', async ({ page }) => {
+    const isMobile = test.info().project.name.includes('mobile');
     const randomBtn = page.locator('button:has-text("隨機打亂"), button:has-text("Random Scramble")');
     await randomBtn.click();
 
@@ -87,32 +88,55 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
     await solveBtn.click();
 
     const playbackGrid = page.locator('#controlPanel .playback-controls');
-    await expect(playbackGrid).toBeVisible();
+    if (isMobile) {
+      await expect(playbackGrid).toBeVisible();
 
-    const buttons = playbackGrid.locator('button');
-    await expect(buttons).toHaveCount(4);
+      const buttons = playbackGrid.locator('button');
+      await expect(buttons).toHaveCount(4);
 
-    const [resetBtn, prevBtn, autoBtn, nextBtn] = [
-      buttons.nth(0),
-      buttons.nth(1),
-      buttons.nth(2),
-      buttons.nth(3)
-    ];
+      const [resetBtn, prevBtn, autoBtn, nextBtn] = [
+        buttons.nth(0),
+        buttons.nth(1),
+        buttons.nth(2),
+        buttons.nth(3)
+      ];
 
-    for (const btn of [resetBtn, prevBtn, autoBtn, nextBtn]) {
-      await expect(btn).toHaveClass(/h-11/);
-      await expect(btn).toHaveClass(/touch-target-expand/);
+      for (const btn of [resetBtn, prevBtn, autoBtn, nextBtn]) {
+        await expect(btn).toHaveClass(/h-11/);
+        await expect(btn).toHaveClass(/touch-target-expand/);
+      }
+
+      await expect(nextBtn).toHaveClass(/btn-apple-primary/);
+      await expect(resetBtn).toHaveAttribute('title', /回到起點|Reset/);
+      await expect(prevBtn).toHaveAttribute('title', /上一步|Prev/);
+      await expect(autoBtn).toHaveAttribute('title', /自動播放|Auto/);
+      await expect(nextBtn).toHaveAttribute('title', /下一步|Next/);
+    } else {
+      await expect(playbackGrid).toBeHidden();
+      const card = page.locator('.card-hud');
+      await expect(card).toBeVisible();
+      const buttons = card.locator('button');
+      await expect(buttons).toHaveCount(4);
+
+      const [resetBtn, prevBtn, autoBtn, nextBtn] = [
+        buttons.nth(0),
+        buttons.nth(1),
+        buttons.nth(2),
+        buttons.nth(3)
+      ];
+      await expect(nextBtn).toHaveClass(/btn-apple-primary/);
+      await expect(resetBtn).toHaveAttribute('title', /回到起點|Reset/);
+      await expect(prevBtn).toHaveAttribute('title', /上一步|Prev/);
+      await expect(autoBtn).toHaveAttribute('title', /自動播放|Auto/);
+      await expect(nextBtn).toHaveAttribute('title', /下一步|Next/);
     }
-
-    await expect(nextBtn).toHaveClass(/btn-apple-primary/);
-    await expect(resetBtn).toHaveAttribute('title', /回到起點|Reset/);
-    await expect(prevBtn).toHaveAttribute('title', /上一步|Prev/);
-    await expect(autoBtn).toHaveAttribute('title', /自動播放|Auto/);
-    await expect(nextBtn).toHaveAttribute('title', /下一步|Next/);
   });
 
-  test('Desktop HUD / Mobile Thumb Dock should track progress cleanly without overlapping FPS counter', async ({ page }) => {
+  test('Desktop HUD / Mobile Thumb Dock should track next move cleanly without overlapping toolbar', async ({ page }) => {
     const isMobile = test.info().project.name.includes('mobile');
+
+    // FPS counter should be hidden in normal mode
+    await expect(page.locator('#fpsCounter')).toBeHidden();
 
     const randomBtn = page.locator('button:has-text("隨機打亂"), button:has-text("Random Scramble")');
     await randomBtn.click();
@@ -123,6 +147,9 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
     if (isMobile) {
       // Mobile hides floating desktop card (no duplicate controls) and uses bottom thumb dock
       await expect(page.locator('.card-hud')).toBeHidden();
+      const collapsedDock = page.locator('#controlPanel');
+      await expect(collapsedDock).toContainText(/下一步：|Next:/);
+
       const nextBtn = page.locator('#controlPanel .playback-controls button').nth(3);
       await expect(nextBtn).toBeVisible();
       await nextBtn.click();
@@ -132,6 +159,9 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
       await expect(card).toHaveClass(/bottom-4/);
       await expect(card).toHaveClass(/left-1\/2/);
       await expect(card).toHaveClass(/-translate-x-1\/2/);
+
+      // Step 0 displays NEXT move matching 3D arrow
+      await expect(card).toContainText(/下一步：|Next:/);
 
       const buttons = card.locator('button');
       await expect(buttons).toHaveCount(4);
@@ -151,13 +181,13 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
       await expect(resetBtn).toBeDisabled();
 
       const cardBox = await card.boundingBox();
-      const fpsBox = await page.locator('#fpsCounter').boundingBox();
-      expect(cardBox && fpsBox).toBeTruthy();
+      const toolbarBox = await page.locator('#viewportToolbar').boundingBox();
+      expect(cardBox && toolbarBox).toBeTruthy();
       const overlaps = !(
-        cardBox.x + cardBox.width <= fpsBox.x ||
-        fpsBox.x + fpsBox.width <= cardBox.x ||
-        cardBox.y + cardBox.height <= fpsBox.y ||
-        fpsBox.y + fpsBox.height <= cardBox.y
+        cardBox.x + cardBox.width <= toolbarBox.x ||
+        toolbarBox.x + toolbarBox.width <= cardBox.x ||
+        cardBox.y + cardBox.height <= toolbarBox.y ||
+        toolbarBox.y + toolbarBox.height <= cardBox.y
       );
       expect(overlaps).toBe(false);
 
@@ -168,7 +198,7 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
       }).toPass();
     }
 
-    // Back button icon and ColorPalette suffix must survive language switch
+    // Back button icon and ColorPalette count badge must survive language switch
     const backBtn = page.locator('header a[href="./index.html"]');
     await expect(backBtn.locator('svg')).toBeVisible();
 
@@ -186,10 +216,12 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
 
     const editTab = page.locator('button[data-i18n="common.editMode"]');
     await editTab.click();
-    await expect(page.locator('.color-palette-grid button').first()).toContainText('(U)');
+    const firstColorBtn = page.locator('.color-palette-grid button').first();
+    await expect(firstColorBtn).toContainText('White');
+    await expect(firstColorBtn).toContainText('4/4');
   });
 
-  test('should support 2D Cube Net, Skin Selector, Flip View, Sound Toggle, and Phase Progress Bar', async ({ page }) => {
+  test('should support 2D Cube Net, Skin Popover, Flip View, Sound Toggle, and Phase Progress Bar', async ({ page }) => {
     // Sound toggle in header
     const soundBtn = page.locator('button[aria-label="Toggle Sound"]');
     await expect(soundBtn).toBeVisible();
@@ -211,11 +243,23 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
     await netToggle.click();
     await expect(netToggle).toHaveAttribute('aria-expanded', 'true');
 
-    // Skin selector (Classic / Stickerless / Carbon)
-    const stickerlessTab = page.locator('button[data-i18n="common.skinStickerless"]');
+    // Skin popover in viewport toolbar (Classic / Stickerless / Carbon)
+    const skinMenuBtn = page.locator('#skinMenuBtn');
+    await expect(skinMenuBtn).toBeVisible();
+    await skinMenuBtn.click();
+    const skinPopover = page.locator('#skinPopover');
+    await expect(skinPopover).toBeVisible();
+
+    const stickerlessTab = skinPopover.locator('button[data-i18n="common.skinStickerless"]');
     await expect(stickerlessTab).toBeVisible();
     await stickerlessTab.click();
+    await expect(skinPopover).toBeHidden();
+
+    // Re-open to verify selection persisted
+    await skinMenuBtn.click();
     await expect(stickerlessTab).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Escape');
+    await expect(skinPopover).toBeHidden();
 
     // Scramble & Solve to verify Phase Progress Bar
     await page.locator('button:has-text("隨機打亂"), button:has-text("Random Scramble")').click();
@@ -229,21 +273,57 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
 
     await expect(page.locator('#controlPanel button:has-text("第一層"), #controlPanel button:has-text("Layer 1")')).toBeVisible();
 
-    // LBL Stage HUD should be visible in 3D viewport and not overlap #fpsCounter
+    // LBL Stage HUD should be visible in 3D viewport and not overlap #viewportToolbar
     const stageHud = page.locator('#lblStageHud');
     await expect(stageHud).toBeVisible();
     await expect(stageHud).toContainText(/LBL\s+\d\/3/);
 
     const hudBox = await stageHud.boundingBox();
-    const fpsBox = await page.locator('#fpsCounter').boundingBox();
-    expect(hudBox && fpsBox).toBeTruthy();
-    const hudOverlapsFps = !(
-      hudBox.x + hudBox.width <= fpsBox.x ||
-      fpsBox.x + fpsBox.width <= hudBox.x ||
-      hudBox.y + hudBox.height <= fpsBox.y ||
-      fpsBox.y + fpsBox.height <= hudBox.y
+    const toolbarBox = await page.locator('#viewportToolbar').boundingBox();
+    expect(hudBox && toolbarBox).toBeTruthy();
+    const hudOverlapsToolbar = !(
+      hudBox.x + hudBox.width <= toolbarBox.x ||
+      toolbarBox.x + toolbarBox.width <= hudBox.x ||
+      hudBox.y + hudBox.height <= toolbarBox.y ||
+      toolbarBox.y + toolbarBox.height <= hudBox.y
     );
-    expect(hudOverlapsFps).toBe(false);
+    expect(hudOverlapsToolbar).toBe(false);
+  });
+
+  test('should support header 2x2/3x3 switcher, auto-re-solve on method toggle, and debug FPS flag', async ({ page }) => {
+    const isMobile = test.info().project.name.includes('mobile');
+
+    // Header 2x2 -> 3x3 quick switcher
+    const switch3x3 = page.locator('header a[data-size-switch="3"]');
+    await expect(switch3x3).toBeVisible();
+    await switch3x3.click();
+    await expect(page).toHaveURL(/\/three-by-three\.html/);
+
+    // Verify debug=1 reveals FPS counter
+    await page.goto('/three-by-three.html?debug=1');
+    await expect(page.locator('#fpsCounter')).toBeVisible();
+
+    if (isMobile) {
+      const toggleBtn = page.locator('#togglePanelBtn');
+      const text = await toggleBtn.innerText();
+      if (text.includes('展開') || text.includes('Expand')) {
+        await toggleBtn.click();
+      }
+    }
+
+    // Apply scramble and solve with LBL, then switch to Kociemba and verify auto re-solve
+    await page.locator('#scrambleInput').fill("R U R' U'");
+    await page.locator('button:has([data-i18n="common.applyFormula"])').click();
+    await page.locator('button:has([data-i18n="common.solve"])').click();
+    await expect(page.locator('.statusBar p')).toHaveText(/LBL/);
+
+    if (isMobile) {
+      await page.locator('#togglePanelBtn').click();
+    }
+
+    const kociembaBtn = page.locator('#controlPanel button[data-i18n="solver.fastest3x3"]').first();
+    await kociembaBtn.click();
+    await expect(page.locator('.statusBar p')).toHaveText(/Kociemba/);
   });
 
   test('3x3 LBL Stage HUD should detect live stage in edit mode and track playback stages', async ({ page }) => {
