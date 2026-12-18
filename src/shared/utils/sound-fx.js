@@ -5,6 +5,7 @@ class SoundFX {
     this.ctx = null;
     this.enabled = this._loadPreference();
     this.listeners = [];
+    this._lastCascadeTick = 0;
   }
 
   _loadPreference() {
@@ -119,6 +120,32 @@ class SoundFX {
     osc.stop(now + 0.038);
   }
 
+  /** Crisp throttled ratchet click for rapid scramble cascades */
+  playCascadeTick() {
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - this._lastCascadeTick < 38) return;
+    this._lastCascadeTick = nowMs;
+
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    const pitch = 240 + Math.random() * 90;
+    osc.frequency.setValueAtTime(pitch, now);
+    osc.frequency.exponentialRampToValueAtTime(110, now + 0.024);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.055, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.028);
+  }
+
   /** Tactile sticker paint tap */
   playPaint() {
     this._vibrate(6);
@@ -161,24 +188,24 @@ class SoundFX {
     });
   }
 
-  /** Warm Apple-style major-9th arpeggio when cube is fully solved */
+  /** Rich major-9th ascending fanfare when cube is fully solved */
   playSolvedFanfare() {
-    this._vibrate([12, 40, 18]);
+    this._vibrate([18, 35, 18, 45, 30]);
     const ctx = this._ensureContext();
     if (!ctx) return;
-    const notes = [523.25, 659.25, 783.99, 1174.66];
+    const notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
     notes.forEach((freq, idx) => {
-      const start = ctx.currentTime + idx * 0.075;
+      const start = ctx.currentTime + idx * 0.068;
       const osc = ctx.createOscillator();
-      osc.type = 'triangle';
+      osc.type = idx === notes.length - 1 ? 'sine' : 'triangle';
       osc.frequency.setValueAtTime(freq, start);
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.08, start);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.42);
+      gain.gain.setValueAtTime(0.085, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.52);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(start);
-      osc.stop(start + 0.44);
+      osc.stop(start + 0.55);
     });
   }
 }

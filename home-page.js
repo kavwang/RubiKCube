@@ -26,14 +26,14 @@ if (headerContainer) {
   });
 }
 
-function makePreview(el, n) {
+function makePreview(el, n, turnOffsetMs = 0) {
   if (!el) return;
 
   const scene = new THREE.Scene();
 
   const camera = new THREE.PerspectiveCamera(44, el.clientWidth / el.clientHeight, 0.1, 100);
-  const camDist = n === 3 ? 8.2 : 6.0;
-  camera.position.set(camDist * 0.8, camDist * 0.68, camDist);
+  const baseCamDist = n === 3 ? 8.2 : 6.0;
+  camera.position.set(baseCamDist * 0.8, baseCamDist * 0.68, baseCamDist);
   camera.lookAt(0, 0, 0);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -55,6 +55,7 @@ function makePreview(el, n) {
   const boxGeo = createRoundedCubieGeometry(boxSize, 0.08, 2);
   const stickerGeo = createBeveledStickerGeometry(0.74, 0.09, 0.022);
   const stickerMats = createStickerMaterials();
+  const cubies = [];
 
   for (let x = 0; x < n; x += 1) {
     for (let y = 0; y < n; y += 1) {
@@ -70,6 +71,7 @@ function makePreview(el, n) {
         if (x === n - 1) addSticker(g, "R");
         if (x === 0) addSticker(g, "L");
 
+        cubies.push(g);
         root.add(g);
       }
     }
@@ -87,6 +89,60 @@ function makePreview(el, n) {
     group.add(s);
   }
 
+  // Hover energy boost from parent card
+  let hoverTarget = 0;
+  let hoverLevel = 0;
+  const parentCard = el.closest("article");
+  if (parentCard) {
+    parentCard.addEventListener("pointerenter", () => { hoverTarget = 1; });
+    parentCard.addEventListener("pointerleave", () => { hoverTarget = 0; });
+  }
+
+  // Periodic live 90° showcase layer turns
+  const showcaseAxes = [
+    { axis: "y", coord: half * spacing, sign: -1 },
+    { axis: "x", coord: half * spacing, sign: -1 },
+    { axis: "z", coord: half * spacing, sign: -1 },
+    { axis: "y", coord: -half * spacing, sign: 1 },
+    { axis: "x", coord: -half * spacing, sign: 1 },
+    { axis: "z", coord: -half * spacing, sign: 1 }
+  ];
+  let showcaseIdx = 0;
+  let turnAnim = null;
+  let nextTurnAt = performance.now() + 1400 + turnOffsetMs;
+
+  function startShowcaseTurn(now) {
+    const spec = showcaseAxes[showcaseIdx % showcaseAxes.length];
+    showcaseIdx += 1;
+    const layer = cubies.filter((c) => Math.abs(c.position[spec.axis] - spec.coord) < 0.15);
+    const pivot = new THREE.Group();
+    root.add(pivot);
+    layer.forEach((m) => pivot.attach(m));
+    turnAnim = {
+      pivot,
+      layer,
+      axis: spec.axis,
+      targetAngle: spec.sign * (Math.PI / 2),
+      start: now,
+      duration: 460
+    };
+  }
+
+  function finishShowcaseTurn() {
+    if (!turnAnim) return;
+    const { pivot, layer, axis, targetAngle } = turnAnim;
+    pivot.rotation[axis] = targetAngle;
+    layer.forEach((m) => {
+      root.attach(m);
+      m.position.x = Math.round((m.position.x / spacing + half)) * spacing - half * spacing;
+      m.position.y = Math.round((m.position.y / spacing + half)) * spacing - half * spacing;
+      m.position.z = Math.round((m.position.z / spacing + half)) * spacing - half * spacing;
+      m.quaternion.normalize();
+    });
+    root.remove(pivot);
+    turnAnim = null;
+  }
+
   let t = 0;
   let rafId = null;
   let isVisible = true;
@@ -95,15 +151,37 @@ function makePreview(el, n) {
   function render(now = 0) {
     rafId = null;
     if (document.hidden || !isVisible || prefersReducedMotion()) return;
-    if (now && now - lastFrameTime < 32) {
+    if (now && now - lastFrameTime < 16) {
       rafId = requestAnimationFrame(render);
       return;
     }
     lastFrameTime = now;
-    t += 0.02;
-    root.rotation.y += 0.014;
-    root.rotation.x = 0.27 + Math.sin(t * 0.9) * 0.1;
-    root.position.y = Math.sin(t * 1.4) * 0.08;
+
+    hoverLevel += (hoverTarget - hoverLevel) * 0.1;
+    const speedMul = 1 + hoverLevel * 1.15;
+    t += 0.02 * speedMul;
+    root.rotation.y += 0.015 * speedMul;
+    root.rotation.x = 0.28 + Math.sin(t * 0.9) * (0.11 + hoverLevel * 0.06);
+    root.position.y = Math.sin(t * 1.4) * (0.09 + hoverLevel * 0.04);
+    const s = 1 + hoverLevel * 0.05;
+    root.scale.set(s, s, s);
+
+    if (!turnAnim && now >= nextTurnAt) {
+      startShowcaseTurn(now);
+    }
+    if (turnAnim) {
+      const p = Math.min(1, (now - turnAnim.start) / turnAnim.duration);
+      const c1 = 1.55;
+      const c3 = c1 + 1;
+      const u = p - 1;
+      const eased = 1 + c3 * Math.pow(u, 3) + c1 * Math.pow(u, 2);
+      turnAnim.pivot.rotation[turnAnim.axis] = turnAnim.targetAngle * eased;
+      if (p >= 1) {
+        finishShowcaseTurn();
+        nextTurnAt = now + (hoverTarget ? 1100 : 2100);
+      }
+    }
+
     renderer.render(scene, camera);
     rafId = requestAnimationFrame(render);
   }
@@ -111,9 +189,11 @@ function makePreview(el, n) {
   function startRender() {
     if (prefersReducedMotion()) {
       stopRender();
+      finishShowcaseTurn();
       root.rotation.x = 0.27;
       root.rotation.y = 0.45;
       root.position.y = 0;
+      root.scale.set(1, 1, 1);
       renderer.render(scene, camera);
       return;
     }
@@ -139,6 +219,7 @@ function makePreview(el, n) {
     mq.addEventListener?.("change", () => {
       if (mq.matches) {
         stopRender();
+        finishShowcaseTurn();
         renderer.render(scene, camera);
       } else {
         startRender();
@@ -177,5 +258,5 @@ document.querySelectorAll("article[data-href]").forEach((card) => {
   });
 });
 
-makePreview(document.getElementById("preview2"), 2);
-makePreview(document.getElementById("preview3"), 3);
+makePreview(document.getElementById("preview2"), 2, 0);
+makePreview(document.getElementById("preview3"), 3, 950);

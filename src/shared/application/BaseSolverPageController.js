@@ -261,6 +261,7 @@ export class BaseSolverPageController {
 
   handleUndo() {
     if (this.animationBusy || this.currentMode !== "edit" || this.undoStack.length === 0) return;
+    this.view?.flushScrambleCascade?.();
     this.redoStack.push(this.createSnapshot());
     const prev = this.undoStack.pop();
     this.restoreSnapshot(prev);
@@ -271,6 +272,7 @@ export class BaseSolverPageController {
 
   handleRedo() {
     if (this.animationBusy || this.currentMode !== "edit" || this.redoStack.length === 0) return;
+    this.view?.flushScrambleCascade?.();
     this.undoStack.push(this.createSnapshot());
     const next = this.redoStack.pop();
     this.restoreSnapshot(next);
@@ -407,6 +409,7 @@ export class BaseSolverPageController {
   // --- Edit Interactions ---
   onStickerClick(key) {
     if (this.animationBusy || this.currentMode !== "edit") return;
+    this.view?.flushScrambleCascade?.();
     if (this.stickerState.get(key) !== this.selectedFace) {
       this.pushUndoSnapshot();
     }
@@ -424,6 +427,7 @@ export class BaseSolverPageController {
 
   async handleSwipeTurn(moveToken) {
     if (this.animationBusy || this.currentMode !== "edit") return;
+    this.view?.flushScrambleCascade?.();
     this.pushUndoSnapshot();
     this.animationBusy = true;
     this.updateControlsState();
@@ -445,6 +449,7 @@ export class BaseSolverPageController {
   }
 
   setMode(mode) {
+    this.view?.flushScrambleCascade?.();
     this.currentMode = mode;
     this.stopAuto();
     this.view?.setEditHoverEnabled(mode === "edit");
@@ -503,11 +508,13 @@ export class BaseSolverPageController {
 
   handleFillSolved() {
     if (this.animationBusy) return;
+    this.view?.flushScrambleCascade?.();
     this.pushUndoSnapshot();
     this.cubeSource = "manual";
     this.formulaDirty = false;
     this.pageView.setScrambleInputValue("");
     this.resetToSolvedState();
+    this.view.triggerWaveRipple?.();
     this.clearSolutionView();
     this.pageView.setAmbientState("idle");
     soundFX.playPaint();
@@ -516,6 +523,7 @@ export class BaseSolverPageController {
 
   handleClearColors() {
     if (this.animationBusy) return;
+    this.view?.flushScrambleCascade?.();
     this.pushUndoSnapshot();
     this.cubeSource = "manual";
     this.formulaDirty = false;
@@ -525,6 +533,7 @@ export class BaseSolverPageController {
     }
     this.view.setStickerState(this.stickerState);
     this.view.clearHighlights();
+    this.view.triggerWaveRipple?.();
     this.pageView.updateCubeNet(this.stickerState);
     this.pageView.setAmbientState("idle");
     this.clearSolutionView();
@@ -585,9 +594,13 @@ export class BaseSolverPageController {
     this.stickerState = this.view.getCurrentStickerState();
     this.pageView.updateCubeNet(this.stickerState);
     this.pageView.setAmbientState("idle");
-    if (!options.silentSound) soundFX.playTurn();
     this.clearSolutionView();
     this.updateLblStageHud();
+    if (!options.silentSound && this.scrambleMoves.length > 0 && this.view.runScrambleCascade) {
+      this.view.runScrambleCascade(this.scrambleMoves, new Map(this.stickerState), () => soundFX.playCascadeTick());
+    } else if (!options.silentSound) {
+      soundFX.playTurn();
+    }
     this.pageView.statusBar.setRawText(
       i18n.t("status.scrambleApplied", { n: this.scrambleMoves.length }),
       "success"
@@ -597,6 +610,7 @@ export class BaseSolverPageController {
 
   solveCurrentState() {
     if (this.animationBusy) return;
+    this.view?.flushScrambleCascade?.();
     if (!this.isSolverReady()) {
       this.pageView.statusBar.setStatus("status.solverError", {}, "error");
       return;

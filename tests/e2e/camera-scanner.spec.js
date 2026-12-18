@@ -104,7 +104,7 @@ test.describe('Camera Scanner Modal (Fake MediaStream with Contour)', () => {
       await page.evaluate((hex) => {
         window.__mockFaceColor = hex;
       }, faceHexes[i]);
-      await page.waitForTimeout(160);
+      await page.waitForTimeout(220);
       await expect(captureBtn).toBeEnabled();
       await captureBtn.click();
     }
@@ -182,7 +182,7 @@ test.describe('Camera Scanner Modal (Fake MediaStream with Contour)', () => {
     const faceHexes = ['#00e676', '#e63946', '#2979ff', '#ff6d00', '#ffffff', '#ffea00'];
     for (const hex of faceHexes) {
       await page.evaluate((h) => { window.__mockFaceColor = h; }, hex);
-      await page.waitForTimeout(140);
+      await page.waitForTimeout(220);
       await captureBtn.click();
     }
     await expect(dialog.locator('#scanValidationBanner')).toContainText(/合理性檢查通過|Verified/);

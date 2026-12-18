@@ -204,84 +204,173 @@ export function createContactShadowPlane(y = -2.05, size = 4.8) {
   return mesh;
 }
 
-/** Creates reusable 3D curved move-direction arrow + layer halo guide (supports 90° and 180° turns). */
+let cachedSoftGlowTex = null;
+export function getSoftGlowTexture() {
+  if (cachedSoftGlowTex) return cachedSoftGlowTex;
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.82)');
+    grad.addColorStop(0.6, 'rgba(255, 255, 255, 0.22)');
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cachedSoftGlowTex = tex;
+  return tex;
+}
+
+/** Creates reusable animated 3D curved move-direction arrow + energy comet + layer halo guide (supports 90° and 180° turns). */
 export function createMoveGuideOverlay(radius = 2.05) {
   const root = new THREE.Group();
   root.visible = false;
 
   const arcLen90 = Math.PI * 0.65;
-  const arcLen180 = Math.PI * 1.08;
+  const arcLen180 = Math.PI * 1.12;
+
   const guideMat = new THREE.MeshBasicMaterial({
     color: 0x38bdf8,
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.94,
     depthTest: true
   });
 
   const ringMat = new THREE.MeshBasicMaterial({
     color: 0x38bdf8,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.3,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
     depthTest: true
   });
 
-  // Subtle full-circle slice highlight ring
+  const outerRingMat = new THREE.MeshBasicMaterial({
+    color: 0x7dd3fc,
+    transparent: true,
+    opacity: 0.22,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    depthTest: true
+  });
+
+  // Inner glowing slice band
   const sliceRing = new THREE.Mesh(
-    new THREE.TorusGeometry(radius * 0.92, 0.018, 8, 56),
+    new THREE.TorusGeometry(radius * 0.91, 0.022, 8, 56),
     ringMat
   );
   root.add(sliceRing);
 
+  // Outer pulse halo ring
+  const outerRing = new THREE.Mesh(
+    new THREE.TorusGeometry(radius * 1.07, 0.012, 8, 64),
+    outerRingMat
+  );
+  root.add(outerRing);
+
+  // Arc pivot container (for subtle animated forward nudge)
+  const arcGroup = new THREE.Group();
+  root.add(arcGroup);
+
   // Curved directional arc (90°)
   const arcMesh90 = new THREE.Mesh(
-    new THREE.TorusGeometry(radius, 0.036, 10, 32, arcLen90),
+    new THREE.TorusGeometry(radius, 0.044, 12, 36, arcLen90),
     guideMat
   );
   arcMesh90.rotation.z = -arcLen90 / 2;
-  root.add(arcMesh90);
+  arcGroup.add(arcMesh90);
 
   // Extended directional arc (180° half-turn)
   const arcMesh180 = new THREE.Mesh(
-    new THREE.TorusGeometry(radius, 0.038, 10, 44, arcLen180),
+    new THREE.TorusGeometry(radius, 0.046, 12, 48, arcLen180),
     guideMat
   );
   arcMesh180.rotation.z = -arcLen180 / 2;
   arcMesh180.visible = false;
-  root.add(arcMesh180);
+  arcGroup.add(arcMesh180);
 
-  // Cone arrowhead
+  // Primary cone arrowhead
   const coneMesh = new THREE.Mesh(
-    new THREE.ConeGeometry(0.115, 0.28, 16),
+    new THREE.ConeGeometry(0.13, 0.32, 16),
     guideMat
   );
-  root.add(coneMesh);
+  arcGroup.add(coneMesh);
 
-  root.userData = { arcLen90, arcLen180, arcMesh90, arcMesh180, radius, coneMesh };
+  // Secondary mid-arc chevron cone for 180° turns
+  const midConeMesh = new THREE.Mesh(
+    new THREE.ConeGeometry(0.095, 0.22, 14),
+    guideMat
+  );
+  midConeMesh.visible = false;
+  arcGroup.add(midConeMesh);
+
+  // Orbiting neon energy comet sprite along the arc
+  const cometMat = new THREE.SpriteMaterial({
+    map: getSoftGlowTexture(),
+    color: 0xe0f2fe,
+    transparent: true,
+    opacity: 0.95,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const cometSprite = new THREE.Sprite(cometMat);
+  cometSprite.scale.set(0.42, 0.42, 0.42);
+  arcGroup.add(cometSprite);
+
+  root.userData = {
+    arcLen90,
+    arcLen180,
+    arcMesh90,
+    arcMesh180,
+    arcGroup,
+    sliceRing,
+    outerRing,
+    ringMat,
+    outerRingMat,
+    guideMat,
+    radius,
+    coneMesh,
+    midConeMesh,
+    cometSprite,
+    cometMat,
+    sign: 1,
+    activeArcLen: arcLen90
+  };
   return root;
 }
 
 export function positionMoveGuide(guideGroup, { axis, layerCoord, angle }) {
-  const { arcLen90, arcLen180, arcMesh90, arcMesh180, radius, coneMesh } = guideGroup.userData;
+  const ud = guideGroup.userData;
+  const { arcLen90, arcLen180, arcMesh90, arcMesh180, arcGroup, radius, coneMesh, midConeMesh } = ud;
   const isHalfTurn = Math.abs(angle) > Math.PI * 0.75;
   const arcLen = isHalfTurn ? arcLen180 : arcLen90;
   arcMesh90.visible = !isHalfTurn;
   arcMesh180.visible = isHalfTurn;
 
   const sign = angle >= 0 ? 1 : -1;
+  ud.sign = sign;
+  ud.activeArcLen = arcLen;
+  arcGroup.rotation.z = 0;
+
   const tipTheta = sign * (arcLen / 2);
-
-  coneMesh.position.set(
-    radius * Math.cos(tipTheta),
-    radius * Math.sin(tipTheta),
-    0
-  );
-
-  const tangent = new THREE.Vector3(
-    -sign * Math.sin(tipTheta),
-    sign * Math.cos(tipTheta),
-    0
-  ).normalize();
+  coneMesh.position.set(radius * Math.cos(tipTheta), radius * Math.sin(tipTheta), 0);
+  const tangent = new THREE.Vector3(-sign * Math.sin(tipTheta), sign * Math.cos(tipTheta), 0).normalize();
   coneMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+
+  if (isHalfTurn) {
+    midConeMesh.visible = true;
+    const midTheta = 0;
+    midConeMesh.position.set(radius * Math.cos(midTheta), radius * Math.sin(midTheta), 0);
+    const midTangent = new THREE.Vector3(-sign * Math.sin(midTheta), sign * Math.cos(midTheta), 0).normalize();
+    midConeMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), midTangent);
+  } else {
+    midConeMesh.visible = false;
+  }
 
   guideGroup.position.set(0, 0, 0);
   guideGroup.rotation.set(0, 0, 0);
@@ -295,7 +384,34 @@ export function positionMoveGuide(guideGroup, { axis, layerCoord, angle }) {
     guideGroup.rotation.x = -Math.PI / 2;
     guideGroup.position.y = layerCoord;
   }
+  updateMoveGuideFrame(guideGroup, 0);
   guideGroup.visible = true;
+}
+
+export function updateMoveGuideFrame(guideGroup, elapsedSec = 0) {
+  const ud = guideGroup?.userData;
+  if (!ud || !ud.arcGroup) return;
+  const { arcGroup, sliceRing, outerRing, ringMat, outerRingMat, radius, cometSprite, cometMat, sign, activeArcLen } = ud;
+
+  // Gentle forward nudge showing direction
+  const pulse = 0.5 + 0.5 * Math.sin(elapsedSec * 4.5);
+  arcGroup.rotation.z = Math.sin(elapsedSec * 5.0) * 0.065 * sign;
+
+  // Breathing halo rings
+  const ringScale = 1 + 0.035 * Math.sin(elapsedSec * 3.8);
+  sliceRing.scale.set(ringScale, ringScale, 1);
+  outerRing.scale.set(1 + 0.055 * pulse, 1 + 0.055 * pulse, 1);
+  ringMat.opacity = 0.22 + 0.18 * pulse;
+  outerRingMat.opacity = 0.12 + 0.2 * (1 - pulse);
+
+  // Orbiting energy comet sweeping from tail to tip
+  const t = (elapsedSec * 1.35) % 1;
+  const cometTheta = sign * (-activeArcLen / 2 + t * activeArcLen);
+  cometSprite.position.set(radius * Math.cos(cometTheta), radius * Math.sin(cometTheta), 0);
+  const fade = Math.sin(t * Math.PI);
+  cometMat.opacity = 0.25 + 0.75 * fade;
+  const cSize = 0.34 + 0.18 * fade;
+  cometSprite.scale.set(cSize, cSize, cSize);
 }
 
 const FACE_LABEL_DEFS = [

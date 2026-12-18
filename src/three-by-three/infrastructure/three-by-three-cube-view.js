@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { LAYER, SPACING } from "../domain/three-by-three-constants.js";
 import { BaseCubeView, normalToWorldFace } from "../../shared/infrastructure/base-cube-view.js";
 import {
+  CUBE_STICKER_HEX,
   SKIN_CONFIG,
   createBeveledStickerGeometry,
   createCoreBodyMaterial,
@@ -195,11 +196,12 @@ export class ThreeByThreeCubeView extends BaseCubeView {
     if (!target) return;
     target.userData.colorFace = face ?? null;
     target.material = this.stickerMaterials[face ?? null];
-    this.popSticker(target);
+    this.popSticker(target, face ? CUBE_STICKER_HEX[face] : null);
     this.render();
   }
 
   setStickerState(stickerState) {
+    this._stopCelebration();
     for (const sticker of this.stickerMeshes) {
       const slotKey = this.getSlotKeyForSticker(sticker);
       const face = stickerState.get(slotKey);
@@ -210,6 +212,9 @@ export class ThreeByThreeCubeView extends BaseCubeView {
   }
 
   resetToSolved() {
+    this._stopCelebration();
+    this._stopWaveRipple();
+    this.flushScrambleCascade();
     this.clearHighlights();
     for (const cubie of this.cubies) {
       cubie.position.copy(cubie.userData.defaultPos);
@@ -225,7 +230,30 @@ export class ThreeByThreeCubeView extends BaseCubeView {
   }
 
   celebrateSolved() {
-    this.playSolvedCelebration(this.root);
+    this.playSolvedCelebration(this.root, this.stickerMeshes);
+  }
+
+  triggerWaveRipple() {
+    this.playWaveRipple(this.cubies, this.root);
+  }
+
+  runScrambleCascade(moves, finalStickerState, onTickSound) {
+    this.resetToSolved();
+    this.playScrambleCascade(moves, {
+      getMoveSpec: (m) => this.moveSpec(m),
+      rootGroup: this.root,
+      layerCubiesFn: (axis, layer) => this.layerCubies(axis, layer),
+      snapFn: this.snapCubies,
+      onTickSound,
+      applyFinalStateSync: () => {
+        for (const cubie of this.cubies) {
+          cubie.position.copy(cubie.userData.defaultPos);
+          cubie.rotation.set(0, 0, 0);
+          cubie.quaternion.set(0, 0, 0, 1);
+        }
+        this.setStickerState(finalStickerState);
+      }
+    });
   }
 
   moveSpec(move) {

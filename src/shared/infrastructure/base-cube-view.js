@@ -7,7 +7,9 @@ import {
   createContactShadowPlane,
   createFaceOrientationLabels,
   createMoveGuideOverlay,
-  positionMoveGuide
+  getSoftGlowTexture,
+  positionMoveGuide,
+  updateMoveGuideFrame
 } from "./cube-visuals.js";
 import { prefersReducedMotion } from "../utils/motion-helpers.js";
 
@@ -64,6 +66,7 @@ export class BaseCubeView {
     this.fpsCounterEl = fpsCounterEl;
     this._defaultCameraPos = new THREE.Vector3(...cameraPos);
     this._layerSpacing = layerSpacing;
+    this._guideRadius = guideRadius;
     this._skin = "classic";
     this._interactionMode = "paint"; // 'paint' | 'turn'
     this._isBackView = false;
@@ -112,7 +115,11 @@ export class BaseCubeView {
     this._editHoverEnabled = true;
     this._hoveredSticker = null;
     this._popAnimMap = new Map();
-    this._celebrationRafId = null;
+    this._celebrationCleanup = null;
+    this._waveCleanup = null;
+    this._cascadeCleanup = null;
+    this._guideRafId = null;
+    this._guideStartTime = 0;
 
     this._highlightedCorners = null;
     this._highlightAnimId = null;
@@ -434,12 +441,37 @@ export class BaseCubeView {
     if (!this.moveGuide || !spec) return;
     positionMoveGuide(this.moveGuide, spec);
     this.render();
+    this._startGuideLoop();
   }
 
   hideMoveGuide() {
+    this._stopGuideLoop();
     if (!this.moveGuide) return;
     this.moveGuide.visible = false;
     this.render();
+  }
+
+  _startGuideLoop() {
+    this._stopGuideLoop();
+    if (prefersReducedMotion() || !this.moveGuide?.visible) return;
+    this._guideStartTime = performance.now();
+    const tick = (now) => {
+      if (!this.moveGuide?.visible || prefersReducedMotion()) {
+        this._guideRafId = null;
+        return;
+      }
+      updateMoveGuideFrame(this.moveGuide, (now - this._guideStartTime) / 1000);
+      this.render();
+      this._guideRafId = requestAnimationFrame(tick);
+    };
+    this._guideRafId = requestAnimationFrame(tick);
+  }
+
+  _stopGuideLoop() {
+    if (this._guideRafId !== null) {
+      cancelAnimationFrame(this._guideRafId);
+      this._guideRafId = null;
+    }
   }
 
   orientSticker(mesh, face, offset = 0.495) {
@@ -473,25 +505,62 @@ export class BaseCubeView {
     }
   }
 
-  popSticker(sticker) {
+  popSticker(sticker, colorHex = null) {
     if (!sticker || prefersReducedMotion()) return;
-    const prevId = this._popAnimMap.get(sticker);
-    if (prevId) cancelAnimationFrame(prevId);
+    const prevEntry = this._popAnimMap.get(sticker);
+    if (prevEntry) {
+      cancelAnimationFrame(prevEntry.rafId);
+      prevEntry.cleanup?.();
+    }
+
+    // Spawn transient 3D color shockwave ring at sticker's world position
+    const ringGeo = new THREE.RingGeometry(0.18, 0.27, 28);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: colorHex || 0x38bdf8,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    const wPos = new THREE.Vector3();
+    const wQuat = new THREE.Quaternion();
+    sticker.getWorldPosition(wPos);
+    sticker.getWorldQuaternion(wQuat);
+    const normalOffset = new THREE.Vector3(0, 0, 0.04).applyQuaternion(wQuat);
+    ring.position.copy(wPos).add(normalOffset);
+    ring.quaternion.copy(wQuat);
+    this.scene.add(ring);
+
+    const cleanup = () => {
+      this.scene.remove(ring);
+      ringGeo.dispose();
+      ringMat.dispose();
+    };
+
     const start = performance.now();
-    const duration = 170;
+    const duration = 320;
 
     const tick = (now) => {
       const p = Math.min(1, (now - start) / duration);
-      const bump = Math.sin(p * Math.PI);
-      const xy = 1 + 0.08 * bump;
-      const z = 1 + 0.7 * bump;
+      const decay = 1 - p;
+      const spring = Math.sin(p * Math.PI * 2.2) * decay;
+      const xy = 1 + 0.26 * spring;
+      const z = 1 + 1.45 * Math.sin(p * Math.PI);
       sticker.scale.set(xy, xy, z);
+
+      const rScale = 1 + 2.0 * (1 - Math.pow(1 - p, 2));
+      ring.scale.set(rScale, rScale, 1);
+      ringMat.opacity = Math.max(0, 0.85 * Math.pow(1 - p, 1.4));
       this.render();
 
       if (p < 1) {
-        this._popAnimMap.set(sticker, requestAnimationFrame(tick));
+        const rafId = requestAnimationFrame(tick);
+        this._popAnimMap.set(sticker, { rafId, cleanup });
       } else {
         this._popAnimMap.delete(sticker);
+        cleanup();
         if (this._hoveredSticker === sticker && this._editHoverEnabled && this._interactionMode === "paint") {
           sticker.scale.set(1.05, 1.05, 1.35);
         } else {
@@ -500,116 +569,431 @@ export class BaseCubeView {
         this.render();
       }
     };
-    this._popAnimMap.set(sticker, requestAnimationFrame(tick));
+    const rafId = requestAnimationFrame(tick);
+    this._popAnimMap.set(sticker, { rafId, cleanup });
   }
 
-  playSolvedCelebration(targetGroup) {
-    if (!targetGroup || prefersReducedMotion()) return;
-    if (this._celebrationRafId !== null) {
-      cancelAnimationFrame(this._celebrationRafId);
-      this._celebrationRafId = null;
-      targetGroup.scale.set(1, 1, 1);
+  _stopWaveRipple() {
+    if (this._waveCleanup) {
+      this._waveCleanup();
+      this._waveCleanup = null;
+    }
+  }
+
+  playWaveRipple(cubieGroups, rootGroup) {
+    this._stopWaveRipple();
+    if (!cubieGroups?.length || prefersReducedMotion()) return;
+
+    const ordered = cubieGroups
+      .map((group) => ({
+        group,
+        basePos: group.position.clone(),
+        diag: group.position.x + group.position.y + group.position.z
+      }))
+      .sort((a, b) => a.diag - b.diag);
+
+    const minDiag = ordered[0].diag;
+    const spanDiag = Math.max(0.01, ordered[ordered.length - 1].diag - minDiag);
+    let rafId = null;
+    let finished = false;
+
+    const cleanup = () => {
+      if (finished) return;
+      finished = true;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      for (const item of ordered) {
+        item.group.position.copy(item.basePos);
+        item.group.scale.set(1, 1, 1);
+      }
+      if (rootGroup) rootGroup.rotation.set(0, 0, 0);
+      this.render();
+    };
+    this._waveCleanup = cleanup;
+
+    const start = performance.now();
+    const duration = 440;
+
+    const tick = (now) => {
+      const p = Math.min(1, (now - start) / duration);
+      for (const item of ordered) {
+        const delay = ((item.diag - minDiag) / spanDiag) * 0.45;
+        const localP = Math.max(0, Math.min(1, (p - delay) / 0.55));
+        const wave = Math.sin(localP * Math.PI);
+        item.group.position.copy(item.basePos).multiplyScalar(1 + 0.14 * wave);
+        const s = 1 + 0.13 * wave;
+        item.group.scale.set(s, s, s);
+      }
+      if (rootGroup) {
+        rootGroup.rotation.y = 0.22 * Math.sin(p * Math.PI * 1.3) * (1 - p);
+        rootGroup.rotation.x = 0.12 * Math.sin(p * Math.PI) * (1 - p);
+      }
+      this.render();
+
+      if (p < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        this._waveCleanup = null;
+        cleanup();
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+  }
+
+  flushScrambleCascade() {
+    if (this._cascadeCleanup) {
+      const fn = this._cascadeCleanup;
+      this._cascadeCleanup = null;
+      fn();
+    }
+  }
+
+  playScrambleCascade(moves, { getMoveSpec, rootGroup, layerCubiesFn, snapFn, applyFinalStateSync, onTickSound }) {
+    this.flushScrambleCascade();
+    this._stopCelebration();
+    this._stopWaveRipple();
+
+    if (!moves?.length || prefersReducedMotion()) {
+      applyFinalStateSync();
+      return;
     }
 
-    // Create transient celebration halo + 3D confetti particles
-    const haloGeo = new THREE.RingGeometry(1.4, 1.68, 48);
-    const haloMat = new THREE.MeshBasicMaterial({
-      color: 0x34c759,
-      side: THREE.DoubleSide,
+    const totalMoves = moves.length;
+    const stepMs = Math.max(22, Math.min(48, Math.round(540 / totalMoves)));
+    const flashRadius = this._guideRadius * 0.92;
+    const flashGeo = new THREE.TorusGeometry(flashRadius, 0.032, 8, 44);
+    const flashMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
       transparent: true,
-      opacity: 0.75,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
       depthWrite: false
     });
-    const halo = new THREE.Mesh(haloGeo, haloMat);
-    halo.rotation.x = -Math.PI / 2;
-    this.scene.add(halo);
+    const flashMesh = new THREE.Mesh(flashGeo, flashMat);
+    this.scene.add(flashMesh);
 
-    const count = 78;
-    const positions = new Float32Array(count * 3);
-    const colors = new Float32Array(count * 3);
-    const velocities = [];
-    const palette = Object.values(CUBE_STICKER_HEX).map((h) => new THREE.Color(h));
+    let rafId = null;
+    let activePivot = null;
+    let activeLayer = null;
+    let currentIdx = 0;
+    let stepStart = performance.now();
+    let cleaned = false;
 
-    for (let i = 0; i < count; i += 1) {
+    const cleanupVisuals = () => {
+      if (cleaned) return;
+      cleaned = true;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      if (activePivot && activeLayer) {
+        activeLayer.forEach((m) => rootGroup.attach(m));
+        rootGroup.remove(activePivot);
+        activePivot = null;
+        activeLayer = null;
+      }
+      rootGroup.rotation.set(0, 0, 0);
+      this.scene.remove(flashMesh);
+      flashGeo.dispose();
+      flashMat.dispose();
+      applyFinalStateSync();
+    };
+    this._cascadeCleanup = cleanupVisuals;
+
+    // Reset cube to solved start visually before running rapid-fire cascade
+    const beginStep = (idx, now) => {
+      const spec = getMoveSpec(moves[idx]);
+      const layer = layerCubiesFn(spec.axis, spec.layer);
+      const pivot = new THREE.Group();
+      rootGroup.add(pivot);
+      layer.forEach((m) => pivot.attach(m));
+      activePivot = pivot;
+      activeLayer = layer;
+      stepStart = now;
+
+      // Orient flash ring to turning slice
+      flashMesh.position.set(0, 0, 0);
+      flashMesh.rotation.set(0, 0, 0);
+      const coord = spec.layer * this._layerSpacing;
+      if (spec.axis === "z") flashMesh.position.z = coord;
+      else if (spec.axis === "x") {
+        flashMesh.rotation.y = Math.PI / 2;
+        flashMesh.position.x = coord;
+      } else {
+        flashMesh.rotation.x = -Math.PI / 2;
+        flashMesh.position.y = coord;
+      }
+      onTickSound?.();
+      return spec;
+    };
+
+    // Start visually from solved state via callback if needed — caller guarantees solved visual start before calling or cascade runs forward from current
+    let currentSpec = beginStep(0, stepStart);
+
+    const tick = (now) => {
+      if (cleaned) return;
+      const p = Math.min(1, (now - stepStart) / stepMs);
+      const eased = 1 - Math.pow(1 - p, 2);
+      activePivot.rotation[currentSpec.axis] = currentSpec.angle * eased;
+
+      // Dynamic kinetic scramble shake + flash
+      const globalProgress = (currentIdx + p) / totalMoves;
+      const shake = Math.sin(globalProgress * Math.PI) * 0.14;
+      rootGroup.rotation.x = Math.sin(now * 0.025) * shake;
+      rootGroup.rotation.y = Math.cos(now * 0.021) * shake * 1.2;
+      flashMat.opacity = 0.68 * Math.sin(p * Math.PI);
+      const fScale = 0.96 + 0.08 * p;
+      flashMesh.scale.set(fScale, fScale, 1);
+
+      this.render();
+
+      if (p < 1) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+
+      // Snap completed step cleanly
+      activePivot.rotation[currentSpec.axis] = currentSpec.angle;
+      activeLayer.forEach((m) => rootGroup.attach(m));
+      rootGroup.remove(activePivot);
+      snapFn(activeLayer);
+      activePivot = null;
+      activeLayer = null;
+
+      currentIdx += 1;
+      if (currentIdx < totalMoves) {
+        currentSpec = beginStep(currentIdx, now);
+        rafId = requestAnimationFrame(tick);
+      } else {
+        this._cascadeCleanup = null;
+        cleanupVisuals();
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+  }
+
+  _stopCelebration() {
+    if (this._celebrationCleanup) {
+      const fn = this._celebrationCleanup;
+      this._celebrationCleanup = null;
+      fn();
+    }
+  }
+
+  playSolvedCelebration(targetGroup, stickerMeshes = []) {
+    if (!targetGroup || prefersReducedMotion()) return;
+    this._stopCelebration();
+
+    // 1. Three gyroscopic neon shockwave rings
+    const ringSpecs = [
+      { color: 0x34c759, rot: [-Math.PI / 2, 0, 0], delay: 0 },
+      { color: 0x38bdf8, rot: [-Math.PI / 3, 0.55, 0], delay: 0.09 },
+      { color: 0xffd600, rot: [Math.PI / 3, -0.55, 0], delay: 0.18 }
+    ];
+    const rings = ringSpecs.map((spec) => {
+      const geo = new THREE.RingGeometry(1.25, 1.56, 56);
+      const mat = new THREE.MeshBasicMaterial({
+        color: spec.color,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.set(...spec.rot);
+      this.scene.add(mesh);
+      return { mesh, geo, mat, delay: spec.delay };
+    });
+
+    // 2. 140 Tumbling 3D Confetti Ribbons (single InstancedMesh draw call)
+    const ribbonCount = 140;
+    const ribbonGeo = new THREE.PlaneGeometry(0.16, 0.085);
+    const ribbonMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false
+    });
+    const ribbonMesh = new THREE.InstancedMesh(ribbonGeo, ribbonMat, ribbonCount);
+    const palette = [...Object.values(CUBE_STICKER_HEX), "#ffd700", "#38bdf8"].map((h) => new THREE.Color(h));
+    const ribbonData = [];
+    const dummy = new THREE.Object3D();
+
+    for (let i = 0; i < ribbonCount; i += 1) {
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
-      const speed = 2.4 + Math.random() * 2.6;
-      velocities.push({
-        x: Math.sin(phi) * Math.cos(theta) * speed,
-        y: Math.abs(Math.cos(phi)) * speed + 1.1,
-        z: Math.sin(phi) * Math.sin(theta) * speed
+      const speed = 3.2 + Math.random() * 4.2;
+      ribbonData.push({
+        x: (Math.random() - 0.5) * 0.4,
+        y: (Math.random() - 0.5) * 0.4,
+        z: (Math.random() - 0.5) * 0.4,
+        vx: Math.sin(phi) * Math.cos(theta) * speed,
+        vy: Math.abs(Math.cos(phi)) * speed + 2.2,
+        vz: Math.sin(phi) * Math.sin(theta) * speed,
+        rx: Math.random() * Math.PI * 2,
+        ry: Math.random() * Math.PI * 2,
+        rz: Math.random() * Math.PI * 2,
+        vrx: (Math.random() - 0.5) * 14,
+        vry: (Math.random() - 0.5) * 14,
+        vrz: (Math.random() - 0.5) * 14
       });
-      positions[i * 3] = 0;
-      positions[i * 3 + 1] = 0;
-      positions[i * 3 + 2] = 0;
-
-      const c = palette[i % palette.length];
-      colors[i * 3] = c.r;
-      colors[i * 3 + 1] = c.g;
-      colors[i * 3 + 2] = c.b;
+      ribbonMesh.setColorAt(i, palette[i % palette.length]);
     }
+    if (ribbonMesh.instanceColor) ribbonMesh.instanceColor.needsUpdate = true;
+    this.scene.add(ribbonMesh);
 
-    const ptGeo = new THREE.BufferGeometry();
-    ptGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    ptGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    const ptMat = new THREE.PointsMaterial({
-      size: 0.14,
+    // 3. 90 Additive Supernova Starburst Sparks
+    const sparkCount = 90;
+    const sparkPos = new Float32Array(sparkCount * 3);
+    const sparkCol = new Float32Array(sparkCount * 3);
+    const sparkVel = [];
+    for (let i = 0; i < sparkCount; i += 1) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      const speed = 4.2 + Math.random() * 4.8;
+      sparkVel.push({
+        x: Math.sin(phi) * Math.cos(theta) * speed,
+        y: Math.sin(phi) * Math.sin(theta) * speed + 0.8,
+        z: Math.cos(phi) * speed
+      });
+      const c = i % 3 === 0 ? new THREE.Color(0xffffff) : palette[i % palette.length];
+      sparkCol[i * 3] = c.r;
+      sparkCol[i * 3 + 1] = c.g;
+      sparkCol[i * 3 + 2] = c.b;
+    }
+    const sparkGeo = new THREE.BufferGeometry();
+    sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3));
+    sparkGeo.setAttribute("color", new THREE.BufferAttribute(sparkCol, 3));
+    const sparkMat = new THREE.PointsMaterial({
+      size: 0.36,
+      map: getSoftGlowTexture(),
       vertexColors: true,
       transparent: true,
       opacity: 1,
+      blending: THREE.AdditiveBlending,
       depthWrite: false
     });
-    const points = new THREE.Points(ptGeo, ptMat);
-    this.scene.add(points);
+    const sparks = new THREE.Points(sparkGeo, sparkMat);
+    this.scene.add(sparks);
+
+    // Collect unique sticker materials for transient gleam
+    const uniqueStickerMats = new Set();
+    for (const s of stickerMeshes) {
+      if (s?.material && s.material.emissive) {
+        uniqueStickerMats.add(s.material);
+      }
+    }
+
+    let rafId = null;
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      targetGroup.scale.set(1, 1, 1);
+      targetGroup.position.set(0, 0, 0);
+      targetGroup.rotation.set(0, 0, 0);
+      for (const mat of uniqueStickerMats) {
+        mat.emissive.setHex(0x000000);
+        mat.emissiveIntensity = 0;
+      }
+      for (const r of rings) {
+        this.scene.remove(r.mesh);
+        r.geo.dispose();
+        r.mat.dispose();
+      }
+      this.scene.remove(ribbonMesh);
+      ribbonGeo.dispose();
+      ribbonMat.dispose();
+      this.scene.remove(sparks);
+      sparkGeo.dispose();
+      sparkMat.dispose();
+      this.render();
+    };
+    this._celebrationCleanup = cleanup;
 
     const start = performance.now();
-    const duration = 1050;
+    const duration = 1850;
     let last = start;
 
     const tick = (now) => {
+      if (cleaned) return;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const p = Math.min(1, (now - start) / duration);
 
-      // Cube bounce (first 520ms)
-      const cubeP = Math.min(1, p / 0.5);
-      const s = 1 + 0.055 * Math.sin(cubeP * Math.PI);
+      // Hero levitation + 360° victory spin + elastic scale punch
+      const spinEase = 1 - Math.pow(1 - p, 4);
+      targetGroup.rotation.y = Math.PI * 2 * spinEase;
+      targetGroup.rotation.x = 0.22 * Math.sin(p * Math.PI * 2) * (1 - p);
+      targetGroup.rotation.z = -0.16 * Math.sin(p * Math.PI) * (1 - p);
+
+      const levitateP = Math.min(1, p / 0.72);
+      targetGroup.position.y = 0.42 * Math.sin(levitateP * Math.PI);
+
+      const popP = Math.min(1, p / 0.65);
+      const s = 1 + 0.22 * Math.sin(popP * Math.PI) * (1 - p * 0.4);
       targetGroup.scale.set(s, s, s);
 
-      // Expanding halo
-      const haloScale = 1 + p * 2.1;
-      halo.scale.set(haloScale, haloScale, 1);
-      haloMat.opacity = Math.max(0, 0.75 * (1 - p));
+      // Sticker trophy gleam flash during first 45%
+      const gleam = p < 0.45 ? Math.sin((p / 0.45) * Math.PI) * 0.45 : 0;
+      for (const mat of uniqueStickerMats) {
+        mat.emissive.setHex(0xffffff);
+        mat.emissiveIntensity = gleam;
+      }
 
-      // Confetti burst
-      const posAttr = ptGeo.getAttribute("position");
-      for (let i = 0; i < count; i += 1) {
-        const v = velocities[i];
-        v.y -= 4.8 * dt;
+      // 3 staggered gyroscopic shockwaves
+      for (const r of rings) {
+        const rp = Math.max(0, Math.min(1, (p - r.delay) / (1 - r.delay)));
+        const rScale = 1 + rp * 2.8;
+        r.mesh.scale.set(rScale, rScale, 1);
+        r.mat.opacity = rp <= 0 ? 0 : Math.max(0, 0.85 * Math.pow(1 - rp, 1.5));
+      }
+
+      // Update 140 tumbling 3D confetti ribbons
+      for (let i = 0; i < ribbonCount; i += 1) {
+        const d = ribbonData[i];
+        d.vy -= 5.4 * dt;
+        d.vx *= 1 - 1.1 * dt;
+        d.vz *= 1 - 1.1 * dt;
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        d.z += d.vz * dt;
+        d.rx += d.vrx * dt;
+        d.ry += d.vry * dt;
+        d.rz += d.vrz * dt;
+        dummy.position.set(d.x, d.y, d.z);
+        dummy.rotation.set(d.rx, d.ry, d.rz);
+        const fadeScale = p > 0.7 ? Math.max(0.01, (1 - p) / 0.3) : 1;
+        dummy.scale.set(fadeScale, fadeScale, fadeScale);
+        dummy.updateMatrix();
+        ribbonMesh.setMatrixAt(i, dummy.matrix);
+      }
+      ribbonMesh.instanceMatrix.needsUpdate = true;
+      ribbonMat.opacity = p < 0.65 ? 0.95 : Math.max(0, (1 - p) / 0.35);
+
+      // Update 90 starburst sparks
+      const posAttr = sparkGeo.getAttribute("position");
+      for (let i = 0; i < sparkCount; i += 1) {
+        const v = sparkVel[i];
+        v.vx *= 0.98;
+        v.y -= 2.4 * dt;
         posAttr.array[i * 3] += v.x * dt;
         posAttr.array[i * 3 + 1] += v.y * dt;
         posAttr.array[i * 3 + 2] += v.z * dt;
       }
       posAttr.needsUpdate = true;
-      ptMat.opacity = p < 0.65 ? 1 : Math.max(0, (1 - p) / 0.35);
+      sparkMat.opacity = p < 0.5 ? 1 : Math.max(0, (1 - p) / 0.5);
 
       this.render();
 
       if (p < 1) {
-        this._celebrationRafId = requestAnimationFrame(tick);
+        rafId = requestAnimationFrame(tick);
       } else {
-        this._celebrationRafId = null;
-        targetGroup.scale.set(1, 1, 1);
-        this.scene.remove(halo);
-        this.scene.remove(points);
-        haloGeo.dispose();
-        haloMat.dispose();
-        ptGeo.dispose();
-        ptMat.dispose();
-        this.render();
+        this._celebrationCleanup = null;
+        cleanup();
       }
     };
-    this._celebrationRafId = requestAnimationFrame(tick);
+    rafId = requestAnimationFrame(tick);
   }
 
   /** Subclasses override to return [{ cornerName, bodyMat }] */
@@ -664,6 +1048,9 @@ export class BaseCubeView {
   }
 
   applyPivotImmediate(parentGroup, layerMeshes, axis, targetAngle, snapFn) {
+    this._stopCelebration();
+    this._stopWaveRipple();
+    this.flushScrambleCascade();
     const pivot = new THREE.Group();
     parentGroup.add(pivot);
     layerMeshes.forEach((m) => pivot.attach(m));
@@ -675,20 +1062,75 @@ export class BaseCubeView {
   }
 
   async animatePivot(parentGroup, layerMeshes, axis, targetAngle, durationMs, snapFn) {
+    this._stopCelebration();
+    this._stopWaveRipple();
+    this.flushScrambleCascade();
+
     if (prefersReducedMotion() || durationMs <= 0) {
       this.applyPivotImmediate(parentGroup, layerMeshes, axis, targetAngle, snapFn);
       return;
     }
+
+    const basePositions = layerMeshes.map((m) => m.position.clone());
     const pivot = new THREE.Group();
     parentGroup.add(pivot);
     layerMeshes.forEach((m) => pivot.attach(m));
+
+    // Transient neon slice flash ring
+    const sliceCoord = basePositions.length ? basePositions[0][axis] : 0;
+    const flashGeo = new THREE.TorusGeometry(this._guideRadius * 0.9, 0.028, 8, 48);
+    const flashMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const flashRing = new THREE.Mesh(flashGeo, flashMat);
+    if (axis === "z") flashRing.position.z = sliceCoord;
+    else if (axis === "x") {
+      flashRing.rotation.y = Math.PI / 2;
+      flashRing.position.x = sliceCoord;
+    } else {
+      flashRing.rotation.x = -Math.PI / 2;
+      flashRing.position.y = sliceCoord;
+    }
+    this.scene.add(flashRing);
+
+    const overshootC1 = 1.55;
+    const overshootC3 = overshootC1 + 1;
+    const perpAxes = axis === "x" ? ["y", "z"] : axis === "y" ? ["x", "z"] : ["x", "y"];
+    const torqueSign = -Math.sign(targetAngle || 1);
 
     await new Promise((resolve) => {
       const start = performance.now();
       const tick = (now) => {
         const p = Math.min(1, (now - start) / durationMs);
-        const eased = 1 - Math.pow(1 - p, 3);
+        // Energetic magnetic overshoot spring curve
+        const t = p - 1;
+        const eased = 1 + overshootC3 * Math.pow(t, 3) + overshootC1 * Math.pow(t, 2);
         pivot.rotation[axis] = targetAngle * eased;
+
+        // Radial breathing lift (cubies separate slightly mid-turn and snap shut magnetically)
+        const envelope = Math.sin(p * Math.PI);
+        const radialScale = 1 + 0.085 * envelope;
+        for (let i = 0; i < layerMeshes.length; i += 1) {
+          const m = layerMeshes[i];
+          const bp = basePositions[i];
+          m.position[perpAxes[0]] = bp[perpAxes[0]] * radialScale;
+          m.position[perpAxes[1]] = bp[perpAxes[1]] * radialScale;
+          m.position[axis] = bp[axis] + 0.045 * envelope * Math.sign(bp[axis]);
+        }
+
+        // Whole-cube kinetic torque recoil
+        parentGroup.rotation[axis] = torqueSign * 0.055 * Math.sin(p * Math.PI * 1.35) * (1 - p);
+        parentGroup.rotation[perpAxes[0]] = 0.022 * envelope;
+
+        // Neon slice ring flash
+        flashMat.opacity = 0.72 * envelope;
+        const fScale = 0.96 + 0.09 * envelope;
+        flashRing.scale.set(fScale, fScale, 1);
+
         this.render();
 
         if (p < 1) {
@@ -696,9 +1138,20 @@ export class BaseCubeView {
           return;
         }
 
+        // Restore exact local positions & rotations before detaching (zero drift)
+        for (let i = 0; i < layerMeshes.length; i += 1) {
+          layerMeshes[i].position.copy(basePositions[i]);
+        }
+        pivot.rotation[axis] = targetAngle;
+        parentGroup.rotation.set(0, 0, 0);
+        parentGroup.updateMatrixWorld(true);
         layerMeshes.forEach((m) => parentGroup.attach(m));
         parentGroup.remove(pivot);
         snapFn(layerMeshes);
+
+        this.scene.remove(flashRing);
+        flashGeo.dispose();
+        flashMat.dispose();
         this.render();
         resolve();
       };

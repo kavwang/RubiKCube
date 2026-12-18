@@ -4,6 +4,7 @@ import { makeSolvedStickerState } from "../domain/two-by-two-cube-state.js";
 import { moveTokenToId } from "../domain/two-by-two-moves.js";
 import { BaseCubeView, normalToWorldFace } from "../../shared/infrastructure/base-cube-view.js";
 import {
+  CUBE_STICKER_HEX,
   SKIN_CONFIG,
   createBeveledStickerGeometry,
   createCoreBodyMaterial,
@@ -210,13 +211,40 @@ export class CubeView extends BaseCubeView {
     if (target) {
       target.userData.colorFace = faceLetter ?? null;
       target.material = this.stickerMaterials[faceLetter ?? null];
-      this.popSticker(target);
+      this.popSticker(target, faceLetter ? CUBE_STICKER_HEX[faceLetter] : null);
       this.render();
     }
   }
 
   celebrateSolved() {
-    this.playSolvedCelebration(this.cubeRoot);
+    this.playSolvedCelebration(this.cubeRoot, this.stickerMeshes);
+  }
+
+  triggerWaveRipple() {
+    this.playWaveRipple(this.cubies.map((c) => c.mesh), this.cubeRoot);
+  }
+
+  runScrambleCascade(moves, finalStickerState, onTickSound) {
+    this.resetToSolved();
+    this.playScrambleCascade(moves, {
+      getMoveSpec: (m) => {
+        const s = this._getMoveSpec(m);
+        return { axis: s.axis, layer: s.layerCoord / LAYER_COORD, angle: s.targetAngle };
+      },
+      rootGroup: this.cubeRoot,
+      layerCubiesFn: (axis, layer) => {
+        const target = layer * LAYER_COORD;
+        return this.cubies
+          .map((c) => c.mesh)
+          .filter((m) => Math.abs(m.position[axis] - target) < 0.1);
+      },
+      snapFn: this._snapLayer,
+      onTickSound,
+      applyFinalStateSync: () => {
+        this.resetCubieTransforms();
+        this.setStickerState(finalStickerState);
+      }
+    });
   }
 
   resetCubieTransforms() {
@@ -234,6 +262,9 @@ export class CubeView extends BaseCubeView {
   }
 
   resetToSolved() {
+    this._stopCelebration();
+    this._stopWaveRipple();
+    this.flushScrambleCascade();
     this.clearHighlights();
     this.resetRootRotation();
     if (this.cubies.length === 8) {

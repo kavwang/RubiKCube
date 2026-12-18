@@ -85,16 +85,46 @@ html, body {
   background: radial-gradient(circle at 50% 45%, rgba(10, 132, 255, 0.2) 0%, rgba(94, 92, 230, 0.08) 40%, transparent 72%);
 }
 
+@keyframes studio-solving-pulse {
+  0%, 100% {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes studio-solved-aurora {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.95);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 0.92;
+    transform: scale(1.02);
+  }
+}
+
 .studio-aura[data-state="solving"] {
-  background: radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.24) 0%, rgba(0, 122, 255, 0.1) 42%, transparent 74%);
+  background: radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.3) 0%, rgba(0, 122, 255, 0.14) 44%, transparent 74%);
+  animation: studio-solving-pulse 1.5s ease-in-out infinite;
 }
 
 .studio-aura[data-state="solved"] {
-  background: radial-gradient(circle at 50% 45%, rgba(52, 199, 89, 0.24) 0%, rgba(16, 185, 129, 0.09) 42%, transparent 74%);
+  background:
+    radial-gradient(circle at 50% 45%, rgba(52, 199, 89, 0.34) 0%, rgba(56, 189, 248, 0.14) 36%, rgba(250, 204, 21, 0.08) 54%, transparent 76%);
+  animation: studio-solved-aurora 1.8s ease-out 1 forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-pulse {
+  .animate-pulse,
+  .studio-aura {
     animation: none !important;
   }
 }
