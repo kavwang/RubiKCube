@@ -151,6 +151,9 @@ export class BaseCubeView {
     this._interactionMode = mode === "turn" ? "turn" : "paint";
     if (this._interactionMode === "turn") {
       this._clearHoveredSticker();
+    } else if (this._swipeState) {
+      this._swipeState = null;
+      this.controls.enabled = true;
     }
   }
 
@@ -158,7 +161,17 @@ export class BaseCubeView {
     this._editHoverEnabled = enabled;
     if (!enabled) {
       this._clearHoveredSticker();
+      if (this._swipeState) {
+        this._swipeState = null;
+        this.controls.enabled = true;
+      }
     }
+  }
+
+  stopTransientEffects() {
+    this.flushScrambleCascade();
+    this._stopCelebration();
+    this._stopWaveRipple();
   }
 
   /** Subclasses implement to map a sticker mesh to its current slot key */
@@ -246,20 +259,33 @@ export class BaseCubeView {
       if (!event.isPrimary || activePointers > 1) {
         this._pointerDownPos = null;
         if (this._swipeState) {
+          try {
+            if (this._swipeState.pointerId !== undefined) {
+              dom.releasePointerCapture?.(this._swipeState.pointerId);
+            }
+          } catch {
+            // Ignore synthetic or inactive pointer capture errors
+          }
           this._swipeState = null;
           this.controls.enabled = true;
         }
         return;
       }
 
-      if (this._interactionMode === "turn") {
+      if (this._editHoverEnabled && this._interactionMode === "turn") {
         const hitSticker = this._pickStickerAtClientPos(event.clientX, event.clientY);
         if (hitSticker) {
           this.controls.enabled = false;
+          try {
+            dom.setPointerCapture?.(event.pointerId);
+          } catch {
+            // Ignore synthetic pointer capture errors
+          }
           this._swipeState = {
             sticker: hitSticker,
             startX: event.clientX,
             startY: event.clientY,
+            pointerId: event.pointerId,
             triggered: false
           };
           return;
@@ -267,7 +293,7 @@ export class BaseCubeView {
       }
 
       this._pointerDownPos = { x: event.clientX, y: event.clientY, pointerType: event.pointerType };
-    });
+    }, { capture: true });
 
     dom.addEventListener("pointermove", (event) => {
       if (this._swipeState && !this._swipeState.triggered && event.isPrimary) {
@@ -276,8 +302,6 @@ export class BaseCubeView {
         if (Math.hypot(dx, dy) >= SWIPE_TRIGGER_DISTANCE_PX) {
           this._swipeState.triggered = true;
           const moveToken = this._resolveSwipeMove(this._swipeState.sticker, dx, dy);
-          this._swipeState = null;
-          this.controls.enabled = true;
           if (moveToken) {
             this.onSwipeMove?.(moveToken);
           }
@@ -303,8 +327,16 @@ export class BaseCubeView {
     dom.addEventListener("pointerup", (event) => {
       activePointers = Math.max(0, activePointers - 1);
       if (this._swipeState) {
+        try {
+          if (this._swipeState.pointerId !== undefined) {
+            dom.releasePointerCapture?.(this._swipeState.pointerId);
+          }
+        } catch {
+          // Ignore synthetic or inactive pointer capture errors
+        }
         this._swipeState = null;
         this.controls.enabled = true;
+        return;
       }
       if (!this._pointerDownPos || !event.isPrimary) return;
       const dx = event.clientX - this._pointerDownPos.x;
@@ -316,6 +348,10 @@ export class BaseCubeView {
 
       if (this._interactionMode !== "paint" || Math.hypot(dx, dy) > maxTapDist) return;
 
+      if (this._editHoverEnabled && (this._cascadeCleanup || this._celebrationCleanup || this._waveCleanup)) {
+        this.stopTransientEffects();
+      }
+
       const sticker = this._pickStickerAtClientPos(event.clientX, event.clientY);
       if (!sticker) return;
       const key = this.getSlotKeyForSticker(sticker);
@@ -325,7 +361,16 @@ export class BaseCubeView {
     dom.addEventListener("pointercancel", () => {
       activePointers = 0;
       this._pointerDownPos = null;
-      this._swipeState = null;
+      if (this._swipeState) {
+        try {
+          if (this._swipeState.pointerId !== undefined) {
+            dom.releasePointerCapture?.(this._swipeState.pointerId);
+          }
+        } catch {
+          // Ignore synthetic or inactive pointer capture errors
+        }
+        this._swipeState = null;
+      }
       this.controls.enabled = true;
       this._clearHoveredSticker();
     });
@@ -975,7 +1020,9 @@ export class BaseCubeView {
       const posAttr = sparkGeo.getAttribute("position");
       for (let i = 0; i < sparkCount; i += 1) {
         const v = sparkVel[i];
-        v.vx *= 0.98;
+        const drag = Math.max(0, 1 - 1.2 * dt);
+        v.x *= drag;
+        v.z *= drag;
         v.y -= 2.4 * dt;
         posAttr.array[i * 3] += v.x * dt;
         posAttr.array[i * 3 + 1] += v.y * dt;

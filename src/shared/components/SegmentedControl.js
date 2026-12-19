@@ -6,6 +6,7 @@ export class SegmentedControl {
     this.container = container;
     this.options = options; // segments [{ id, textKey }], onChange, activeId
     this.activeId = options.activeId || options.segments[0].id;
+    this.disabled = false;
     this.buttons = {};
     this.init();
   }
@@ -16,12 +17,22 @@ export class SegmentedControl {
   }
 
   select(id) {
-    if (this.activeId === id) return;
+    if (this.disabled || this.activeId === id) return;
     this.activeId = id;
     this.updateUI();
     if (this.options.onChange) {
       this.options.onChange(id);
     }
+  }
+
+  setDisabled(disabled) {
+    this.disabled = Boolean(disabled);
+    if (this.controlEl) {
+      this.controlEl.classList.toggle('opacity-60', this.disabled);
+    }
+    Object.values(this.buttons).forEach((btn) => {
+      btn.disabled = this.disabled;
+    });
   }
 
   /** Updates active segment visually without triggering onChange. */
@@ -42,7 +53,7 @@ export class SegmentedControl {
         type: 'button',
         role: 'tab',
         'aria-selected': seg.id === this.activeId ? 'true' : 'false',
-        className: 'segmented-btn',
+        className: 'segmented-btn disabled:cursor-not-allowed',
         'data-i18n': seg.textKey,
         onclick: () => this.select(seg.id)
       }, [

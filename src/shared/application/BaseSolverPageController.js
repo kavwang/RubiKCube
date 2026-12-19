@@ -415,6 +415,7 @@ export class BaseSolverPageController {
     }
     this.cubeSource = "manual";
     this.formulaDirty = false;
+    this.pageView.setScrambleInputValue("");
     this.stickerState.set(key, this.selectedFace);
     this.view.setStickerFace ? this.view.setStickerFace(key, this.selectedFace) : this.view.setSingleSticker(key, this.selectedFace);
     this.view.clearHighlights();
@@ -437,6 +438,7 @@ export class BaseSolverPageController {
 
     this.cubeSource = "manual";
     this.formulaDirty = false;
+    this.pageView.setScrambleInputValue("");
     this.stickerState = this.view.getCurrentStickerState();
     this.view.clearHighlights();
     this.pageView.updateCubeNet(this.stickerState);
@@ -449,7 +451,7 @@ export class BaseSolverPageController {
   }
 
   setMode(mode) {
-    this.view?.flushScrambleCascade?.();
+    this.view?.stopTransientEffects?.();
     this.currentMode = mode;
     this.stopAuto();
     this.view?.setEditHoverEnabled(mode === "edit");
@@ -481,14 +483,13 @@ export class BaseSolverPageController {
     this.solverMethod = method;
     this.pageView.setSolverMethod(method);
 
-    if (this.currentMode === "solve" || this.solutionMoves.length > 0) {
+    if (this.solutionMoves.length > 0 || (this.currentMode === "solve" && this.isCurrentStateSolvableAndUnsolved())) {
       this.stopAuto();
       if (this.initialStickerState) {
         this.view.resetToSolved();
         this.view.setStickerState(this.initialStickerState);
         this.stickerState = new Map(this.initialStickerState);
         this.pageView.updateCubeNet(this.stickerState);
-        this.cubeSource = "manual";
       }
       this.solveCurrentState();
       return;
@@ -547,9 +548,11 @@ export class BaseSolverPageController {
       doc: this.doc,
       size: this.size,
       onApply: (scannedState) => {
+        this.view?.stopTransientEffects?.();
         this.pushUndoSnapshot();
         this.cubeSource = "manual";
         this.formulaDirty = false;
+        this.pageView.setScrambleInputValue("");
         this.resetToSolvedState();
         for (const [key, color] of scannedState.entries()) {
           this.stickerState.set(key, color);

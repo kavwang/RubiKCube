@@ -568,6 +568,9 @@ export class SolverPageBaseView {
       if (el) el.disabled = animationBusy;
     });
     this.scrambleBar?.setDisabled(animationBusy);
+    this.solverToggle?.setDisabled(animationBusy);
+    this.editSolverToggle?.setDisabled(animationBusy);
+    this.modeControl?.setDisabled(animationBusy);
 
     if (this._currentMode === 'solve') {
       this.playbackControls.show(hasSolution);
@@ -575,6 +578,7 @@ export class SolverPageBaseView {
     }
     this.syncFooterVisibility();
 
+    this.playbackControls.setStepInfo(currentStep, this._moves.length);
     this.playbackControls.setDisabled(!hasSolution || animationBusy);
     this.playbackControls.setPlaying(playing);
     this.playbackControls.updateUI();
@@ -595,6 +599,7 @@ export class SolverPageBaseView {
     this.stepsList.setSteps(solutionMoves, solutionPhases, currentStep);
     this.floatingCard.setSteps(solutionMoves, currentStep, solutionPhases);
     this.floatingCard.show(this._currentMode === 'solve' && solutionMoves.length > 0);
+    this.playbackControls.setStepInfo(currentStep, solutionMoves.length);
     this.updateMobileSolveHud();
   }
 
@@ -603,6 +608,7 @@ export class SolverPageBaseView {
     this.phaseBar.setCurrentStep(currentStep);
     this.stepsList.setCurrentStep(currentStep);
     this.floatingCard.setCurrentStep(currentStep);
+    this.playbackControls.setStepInfo(currentStep, this._moves.length);
     this.updateMobileSolveHud();
   }
 
@@ -615,6 +621,7 @@ export class SolverPageBaseView {
     this.stepsList.setSteps([], []);
     this.floatingCard.setSteps([], 0, []);
     this.floatingCard.show(false);
+    this.playbackControls.setStepInfo(0, 0);
     this.updateMobileSolveHud();
   }
 

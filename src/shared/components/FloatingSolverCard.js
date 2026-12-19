@@ -267,7 +267,7 @@ export class FloatingSolverCard {
     if (this.phaseChipEl) {
       const activePhase = this.findActivePhase();
       if (activePhase) {
-        this.phaseChipEl.textContent = getShortPhaseLabel(activePhase.name);
+        this.phaseChipEl.textContent = getShortPhaseLabel(activePhase);
         this.phaseChipEl.classList.remove('hidden');
       } else {
         this.phaseChipEl.classList.add('hidden');

@@ -616,7 +616,13 @@ export class CameraScannerModal {
       className: "btn-apple touch-target-expand text-xs px-2.5 py-1.5 min-h-[36px] rounded-lg bg-white/15 text-white border border-white/20 hidden",
       title: i18n.t("camera.switchCamera"),
       onclick: async () => {
-        await this.streamManager.switchCamera();
+        this.torchBtn.classList.remove("bg-amber-400/30", "border-amber-300");
+        try {
+          await this.streamManager.switchCamera();
+          this.showError(null);
+        } catch (err) {
+          this.showError(i18n.t("camera.errGeneric", { msg: err?.message || "Unknown" }));
+        }
         this.torchBtn.classList.toggle("hidden", !this.streamManager.isTorchSupported());
       }
     }, ["🔄"]);

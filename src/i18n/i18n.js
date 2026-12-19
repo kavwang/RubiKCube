@@ -65,7 +65,11 @@ class I18n {
             break;
           }
         }
-        return fallbackValue || key;
+        if (fallbackValue === null) {
+          return key;
+        }
+        value = fallbackValue;
+        break;
       }
     }
 

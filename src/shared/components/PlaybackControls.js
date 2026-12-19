@@ -7,6 +7,8 @@ export class PlaybackControls {
     this.options = options; // onReset, onPrev, onNext, onAutoToggle
     this.playing = false;
     this.disabled = false;
+    this.currentStep = 0;
+    this.totalSteps = 0;
     this.init();
   }
 
@@ -22,6 +24,12 @@ export class PlaybackControls {
 
   setDisabled(disabled) {
     this.disabled = disabled;
+    this.updateUI();
+  }
+
+  setStepInfo(currentStep, totalSteps) {
+    this.currentStep = currentStep;
+    this.totalSteps = totalSteps;
     this.updateUI();
   }
 
@@ -99,10 +107,12 @@ export class PlaybackControls {
     if (!this.nextBtn) return;
 
     // Disabled state
-    this.nextBtn.disabled = this.disabled || this.playing;
-    this.prevBtn.disabled = this.disabled || this.playing;
-    this.resetBtn.disabled = this.disabled || this.playing;
-    this.autoBtn.disabled = this.disabled && !this.playing;
+    const atStart = this.currentStep <= 0;
+    const atEnd = this.totalSteps > 0 && this.currentStep >= this.totalSteps;
+    this.nextBtn.disabled = this.disabled || atEnd || this.playing;
+    this.prevBtn.disabled = this.disabled || atStart || this.playing;
+    this.resetBtn.disabled = this.disabled || atStart || this.playing;
+    this.autoBtn.disabled = (this.disabled && !this.playing) || (atEnd && !this.playing);
     this.autoBtn.setAttribute('aria-pressed', this.playing ? 'true' : 'false');
 
     if (this.playing) {

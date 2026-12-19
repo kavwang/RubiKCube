@@ -14,7 +14,7 @@ A client-side Rubik's Cube teaching and solving tool that runs entirely in the b
 - **Apple Pro Studio 3D Rendering & Skins**: `RoundedBoxGeometry` cubies, beveled `ExtrudeGeometry` tiles, neutral multi-point studio lighting (`NeutralToneMapping`), full-viewport ambient state glow, a top-right **Skin Popover** (**Classic / Stickerless / Carbon**), toggleable **3D Face Orientation Labels (`U/D/F/B/R/L`)**, and `prefers-reduced-motion` support.
 - **3D Move Direction Guides & Kinetic VFX**: Layer turns feature **magnetic overshoot spring physics, radial breathing lift, whole-cube torque recoil, and neon slice energy rings**; scrambles play a rapid-fire **3D scramble cascade**; sticker painting emits color shockwave rings and reset/clear triggers a diagonal domino wave; playback preserves `180°` (`U2 / R2`) single-step turns with an **orbiting energy comet guide** and **`0.5× / 1× / 2×` speed**, culminating in a **360° levitating spin, 3 gyroscopic shockwave rings, 140 tumbling 3D confetti ribbons, and 90 starburst sparks** upon solving.
 - **Streamlined Dual-Platform UX**: Header `[2×2 | 3×3]` quick switcher, desktop floating frosted-glass sidebar & unified bottom player, touch-follow mobile bottom sheet (`52dvh`), **Edit Undo/Redo**, **URL puzzle sharing**, live palette sticker count badges (`4/4` or `9/9`), 2x2 & 3x3 notation keypads, 2D Cube Net preview, auto re-solve on solver switch, and `Paint` / `Turn` modes.
-- **Offline PWA Support**: Includes a Web App Manifest and Network-First Service Worker for home-screen installation and offline usage.
+- **Offline PWA Support**: Includes a Web App Manifest and Network-First Service Worker (with `ignoreSearch` offline fallback for `?scramble=` / `?state=` share links) for home-screen installation and offline usage.
 - **Web Audio Magnetic Sound & Haptics**: Pure Web Audio API synthesized speedcube clicks and chimes with subtle mobile vibration feedback and a header mute toggle.
 - **Apple-styled Light / Dark theme** and **bilingual (`zh-TW` / `en`) i18n** support.
 
@@ -201,7 +201,7 @@ npm run test:e2e:ui   # Run E2E tests with Playwright UI
 - **Two-Phase physical solvability validation** (group theory parity checks, corner twist and edge flip conservation, invalid state rejection).
 - **Real-time LBL stage detection** (all 7 stages for 3x3, all 3 stages for 2x2, monotonic solver-phase consistency, and invalid-state handling).
 - **Camera contour detection & color classification** (handheld grips, stickerless seams, dim/blurry frames, temporal tracking, non-cube rejection, and suspect corner mapping).
-- **Shared architecture & structured contracts** (`180°` move inversion, 2x2 formula parser/evaluator, structured `errorCode`s, and canonical `phase.id` outputs).
+- **Shared architecture & structured contracts** (`180°` move inversion, 2x2 formula parser/evaluator, structured `errorCode`s, canonical `phase.id` outputs, `i18n` fallback interpolation, and phase-id short labels).
 
 #### Smoke Tests
 - Runs 50 random scrambles through both LBL and Kociemba solvers (for 3x3) and LBL/Optimal solvers (for 2x2).
@@ -210,7 +210,7 @@ npm run test:e2e:ui   # Run E2E tests with Playwright UI
 - Validates phase boundaries and move length consistency.
 
 #### E2E Tests (Playwright)
-- Covers 40 end-to-end test cases across both desktop (`chromium-desktop` 1280×800) and mobile (`chromium-mobile` 390×844) viewports (including 2x2/3x3 solver flows, header size switching, `180°` single-step & speed cycling, Undo/Redo, URL `?scramble=` preload, 3D face labels, auto-re-solve on method toggle, camera scanning & orange suspect-corner highlighting, live LBL stage HUD, and non-overlap layout checks).
+- Covers 42 end-to-end test cases across both desktop (`chromium-desktop` 1280×800) and mobile (`chromium-mobile` 390×844) viewports (including 2x2/3x3 solver flows, header size switching, `180°` single-step & speed cycling, Undo/Redo, URL `?scramble=` preload, 3D face labels, auto-re-solve on method toggle, `Turn`-to-`Solve` orbit freedom & playback boundary states, camera scanning & orange suspect-corner highlighting, live LBL stage HUD, and non-overlap layout checks).
 - Verifies homepage navigation & language/theme toggles, 2x2 & 3x3 solving and unified playback controls, 3x3 notation keypad, mobile bottom-sheet collapse & synced quick-paint bar, 2D Cube Net, viewport skin popover, flip view, sound toggle, phase progress bar, and fake-camera contour scanning.
 
 ---

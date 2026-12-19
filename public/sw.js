@@ -1,4 +1,4 @@
-const CACHE_NAME = "rubik-cube-trainer-v1";
+const CACHE_NAME = "rubik-cube-trainer-v2";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -44,7 +44,7 @@ self.addEventListener("fetch", (event) => {
         return response;
       })
       .catch(async () => {
-        const cached = await caches.match(request);
+        const cached = (await caches.match(request)) || (await caches.match(request, { ignoreSearch: true }));
         if (cached) return cached;
         if (request.mode === "navigate") {
           return caches.match("./index.html");

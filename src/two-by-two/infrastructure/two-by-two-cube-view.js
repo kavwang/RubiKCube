@@ -190,6 +190,8 @@ export class CubeView extends BaseCubeView {
   }
 
   setStickerState(state) {
+    this._stopCelebration();
+    this._stopWaveRipple();
     for (const sticker of this.stickerMeshes) {
       const slotKey = this.getSlotKeyForSticker(sticker);
       const faceLetter = state.get(slotKey) ?? null;
@@ -200,6 +202,8 @@ export class CubeView extends BaseCubeView {
   }
 
   setSingleSticker(slotKey, faceLetter) {
+    this._stopCelebration();
+    this._stopWaveRipple();
     let target = null;
     for (const sticker of this.stickerMeshes) {
       if (this.getSlotKeyForSticker(sticker) === slotKey) {

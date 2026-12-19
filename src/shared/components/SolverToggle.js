@@ -30,6 +30,10 @@ export class SolverToggle {
   }
 
   setMethod(method) {
-    this.segmented.select(method);
+    this.segmented.setActive(method);
+  }
+
+  setDisabled(disabled) {
+    this.segmented.setDisabled(disabled);
   }
 }

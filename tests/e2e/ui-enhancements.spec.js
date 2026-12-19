@@ -407,4 +407,112 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
     await expect(page.locator('#controlPanel button:has-text("✓ 白十字"), #controlPanel button:has-text("✓ Cross")')).toBeVisible();
     await expect(page.locator('#controlPanel button:has-text("✓ 白角"), #controlPanel button:has-text("✓ Corners")')).toBeVisible();
   });
+
+  test('regression: playback boundary disable states, Turn->Solve orbit unlock, stale scramble clear, and method switch share/solved guards', async ({ page }) => {
+    const isMobile = test.info().project.name.includes('mobile');
+    await page.goto('/two-by-two.html');
+
+    // 1. Solved cube in Solve Mode: toggling solver method must NOT trigger solvedAlready status
+    const ensurePanelExpanded = async () => {
+      if (!isMobile) return;
+      const toggleBtn = page.locator('#togglePanelBtn');
+      const text = await toggleBtn.innerText();
+      if (text.includes('展開') || text.includes('Expand')) {
+        await toggleBtn.click();
+      }
+    };
+
+    const solveTab = page.locator('button[data-i18n="common.solveMode"]');
+    await solveTab.click();
+    await expect(page.locator('.statusBar p')).toHaveText(/解題模式|Solve mode/);
+    await ensurePanelExpanded();
+    await page.locator('#controlPanel button[data-i18n="solver.fastest2x2"]:visible').first().click();
+    await expect(page.locator('.statusBar p')).not.toHaveText(/目前已是復原狀態|already solved/);
+
+    // Switch back to Edit Mode and LBL
+    const editTab = page.locator('button[data-i18n="common.editMode"]');
+    await editTab.click();
+    await page.locator('#controlPanel button[data-i18n="solver.lbl"]:visible').first().click();
+
+    // 2. Apply single 1-move scramble R2 and solve -> verify boundary button disabled states
+    await page.locator('#scrambleInput').fill('R2');
+    await page.locator('button:has([data-i18n="common.applyFormula"])').click();
+
+    // Switch to Turn mode BEFORE entering Solve Mode
+    await page.locator('button[data-i18n="common.toolTurn"]').click();
+    await page.locator('button:has([data-i18n="common.solve"])').click();
+    await expect(page.locator('.statusBar p')).toHaveText(/共 1 步|1 steps/);
+
+    if (isMobile) {
+      const resetBtn = page.locator('#controlPanel .playback-controls button').nth(0);
+      const prevBtn = page.locator('#controlPanel .playback-controls button').nth(1);
+      const autoBtn = page.locator('#controlPanel .playback-controls button').nth(2);
+      const nextBtn = page.locator('#controlPanel .playback-controls button').nth(3);
+
+      await expect(resetBtn).toBeDisabled();
+      await expect(prevBtn).toBeDisabled();
+      await expect(nextBtn).toBeEnabled();
+      await expect(autoBtn).toBeEnabled();
+
+      await nextBtn.click();
+      await expect(page.locator('.statusBar p')).toHaveText(/完成|Completed/);
+      await expect(resetBtn).toBeEnabled();
+      await expect(prevBtn).toBeEnabled();
+      await expect(nextBtn).toBeDisabled();
+      await expect(autoBtn).toBeDisabled();
+    } else {
+      const card = page.locator('.card-hud');
+      const resetBtn = card.locator('button[title="回到起點"], button[title="Reset Play"]').first();
+      const prevBtn = card.locator('button[title="上一步"], button[title="Prev Step"]').first();
+      const autoBtn = card.locator('button[title="自動播放"], button[title="Auto Play"]').first();
+      const nextBtn = card.locator('button[title="下一步"], button[title="Next Step"]').first();
+
+      await expect(resetBtn).toBeDisabled();
+      await expect(prevBtn).toBeDisabled();
+      await expect(nextBtn).toBeEnabled();
+      await expect(autoBtn).toBeEnabled();
+
+      await nextBtn.click();
+      await expect(page.locator('.statusBar p')).toHaveText(/完成|Completed/);
+      await expect(resetBtn).toBeEnabled();
+      await expect(prevBtn).toBeEnabled();
+      await expect(nextBtn).toBeDisabled();
+      await expect(autoBtn).toBeDisabled();
+    }
+
+    // 3. Dragging directly on the cube canvas in Solve Mode after Turn mode must orbit camera (wait until celebration settles)
+    const canvas = page.locator('#viewer canvas');
+    const box = await canvas.boundingBox();
+    expect(box).toBeTruthy();
+    // Wait for the 1.85s celebration animation + CSS transition to finish, then verify canvas is stable before dragging
+    let beforeDrag;
+    await expect(async () => {
+      const s1 = await canvas.screenshot({ animations: 'disabled' });
+      await page.waitForTimeout(200);
+      const s2 = await canvas.screenshot({ animations: 'disabled' });
+      expect(Buffer.compare(s1, s2)).toBe(0);
+      beforeDrag = s2;
+    }).toPass({ timeout: 10000 });
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.5 + 80, box.y + box.height * 0.5 + 30, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+    const afterDrag = await canvas.screenshot({ animations: 'disabled' });
+    expect(Buffer.compare(beforeDrag, afterDrag)).not.toBe(0);
+
+    // 4. Method toggle on formula scramble must preserve ?scramble= in share URL
+    await ensurePanelExpanded();
+    await page.locator('#controlPanel button[data-i18n="solver.fastest2x2"]:visible').first().click();
+    await expect(page.locator('.statusBar p')).toHaveText(/雙向最速解|Optimal solution/);
+    await ensurePanelExpanded();
+    await editTab.click();
+    await page.locator('#shareStateBtn').click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('scramble')).toBe('R2');
+
+    // 5. Painting a sticker via 2D net clears stale #scrambleInput text
+    await page.locator('button:has([data-i18n="common.cubeNetToggle"])').click();
+    await page.locator('#controlPanel .grid.grid-cols-4.w-fit button').first().click();
+    await expect(page.locator('#scrambleInput')).toHaveValue('');
+  });
 });

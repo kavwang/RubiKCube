@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { invertMoveToken, isDoubleTurn, moveToText } from "../../src/shared/utils/move-description.js";
 import { applyMoveTokens2x2, moveTokenToId, parseMoves2x2 } from "../../src/two-by-two/domain/two-by-two-moves.js";
@@ -88,4 +91,37 @@ test("Solvers emit canonical phase.id metadata", () => {
   const fast3 = solveFastestPlan(state3, engine);
   assert.equal(fast3.ok, true);
   assert.equal(fast3.phases[0].id, "optimal_3x3");
+});
+
+test("i18n English fallback interpolates variables and getShortPhaseLabel uses phase.id", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith(".json")) {
+        return {
+          format: "module",
+          source: `export default ${readFileSync(fileURLToPath(url), "utf8")}`,
+          shortCircuit: true
+        };
+      }
+      return nextLoad(url, context);
+    }
+  });
+
+  const { i18n } = await import("../../src/i18n/i18n.js");
+  const { getShortPhaseLabel } = await import("../../src/shared/components/PhaseProgressBar.js");
+
+  const prevLocale = i18n.locale;
+  const origStatus = i18n.locales["zh-TW"].status;
+  const origScrambleApplied = origStatus.scrambleApplied;
+  try {
+    i18n.locale = "zh-TW";
+    delete origStatus.scrambleApplied;
+    assert.equal(i18n.t("status.scrambleApplied", { n: 7 }), "Scramble applied, 7 steps.");
+    assert.equal(i18n.t("status.nonexistentFallbackKey", { n: 7 }), "status.nonexistentFallbackKey");
+    assert.equal(getShortPhaseLabel({ id: "lbl_3x3_p1", name: "IGNORED" }), "白十字");
+    assert.equal(getShortPhaseLabel({ id: "optimal_2x2", name: "IGNORED" }), "最速解");
+  } finally {
+    origStatus.scrambleApplied = origScrambleApplied;
+    i18n.locale = prevLocale;
+  }
 });

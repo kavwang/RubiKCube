@@ -185,6 +185,8 @@ export class ThreeByThreeCubeView extends BaseCubeView {
   }
 
   setStickerFace(slotKey, face) {
+    this._stopCelebration();
+    this._stopWaveRipple();
     let target = null;
     for (const sticker of this.stickerMeshes) {
       if (this.getSlotKeyForSticker(sticker) === slotKey) {
@@ -202,6 +204,7 @@ export class ThreeByThreeCubeView extends BaseCubeView {
 
   setStickerState(stickerState) {
     this._stopCelebration();
+    this._stopWaveRipple();
     for (const sticker of this.stickerMeshes) {
       const slotKey = this.getSlotKeyForSticker(sticker);
       const face = stickerState.get(slotKey);
