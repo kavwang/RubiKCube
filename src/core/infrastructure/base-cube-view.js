@@ -35,6 +35,24 @@ export function snapCardinalNormal(vec) {
   return new THREE.Vector3(0, 0, Math.sign(vec.z) || 1);
 }
 
+export function clampAnimationProgress(now, start, durationMs) {
+  if (durationMs <= 0) return 1;
+  return Math.max(0, Math.min(1, (now - start) / durationMs));
+}
+
+export function snapQuaternionToRightAngles(quaternion) {
+  const xAxis = snapCardinalNormal(new THREE.Vector3(1, 0, 0).applyQuaternion(quaternion));
+  let yAxis = snapCardinalNormal(new THREE.Vector3(0, 1, 0).applyQuaternion(quaternion));
+  if (Math.abs(xAxis.dot(yAxis)) > 0.5) {
+    // Fallback orthogonal axis if input quaternion was severely skewed
+    yAxis = Math.abs(xAxis.y) < 0.5 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
+  }
+  const zAxis = snapCardinalNormal(new THREE.Vector3().crossVectors(xAxis, yAxis));
+  const basis = new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis);
+  quaternion.setFromRotationMatrix(basis).normalize();
+  return quaternion;
+}
+
 export function normalToWorldFace(vec) {
   const n = snapCardinalNormal(vec);
   if (n.y > 0.5) return "U";
@@ -442,9 +460,10 @@ export class BaseCubeView {
     while (dTheta > Math.PI) dTheta -= Math.PI * 2;
     while (dTheta < -Math.PI) dTheta += Math.PI * 2;
 
-    const startTime = performance.now();
+    let startTime = null;
     const tick = (now) => {
-      const p = Math.min(1, (now - startTime) / durationMs);
+      if (startTime === null) startTime = now;
+      const p = clampAnimationProgress(now, startTime, durationMs);
       const ease = 1 - Math.pow(1 - p, 3);
       const cur = new THREE.Spherical(
         startSph.radius + (endSph.radius - startSph.radius) * ease,
@@ -584,11 +603,12 @@ export class BaseCubeView {
       ringMat.dispose();
     };
 
-    const start = performance.now();
+    let start = null;
     const duration = 320;
 
     const tick = (now) => {
-      const p = Math.min(1, (now - start) / duration);
+      if (start === null) start = now;
+      const p = clampAnimationProgress(now, start, duration);
       const decay = 1 - p;
       const spring = Math.sin(p * Math.PI * 2.2) * decay;
       const xy = 1 + 0.26 * spring;
@@ -655,11 +675,12 @@ export class BaseCubeView {
     };
     this._waveCleanup = cleanup;
 
-    const start = performance.now();
+    let start = null;
     const duration = 440;
 
     const tick = (now) => {
-      const p = Math.min(1, (now - start) / duration);
+      if (start === null) start = now;
+      const p = clampAnimationProgress(now, start, duration);
       for (const item of ordered) {
         const delay = ((item.diag - minDiag) / spanDiag) * 0.45;
         const localP = Math.max(0, Math.min(1, (p - delay) / 0.55));
@@ -720,7 +741,7 @@ export class BaseCubeView {
     let activePivot = null;
     let activeLayer = null;
     let currentIdx = 0;
-    let stepStart = performance.now();
+    let stepStart = null;
     let cleaned = false;
 
     const cleanupVisuals = () => {
@@ -773,7 +794,8 @@ export class BaseCubeView {
 
     const tick = (now) => {
       if (cleaned) return;
-      const p = Math.min(1, (now - stepStart) / stepMs);
+      if (stepStart === null) stepStart = now;
+      const p = clampAnimationProgress(now, stepStart, stepMs);
       const eased = 1 - Math.pow(1 - p, 2);
       activePivot.rotation[currentSpec.axis] = currentSpec.angle * eased;
 
@@ -956,15 +978,19 @@ export class BaseCubeView {
     };
     this._celebrationCleanup = cleanup;
 
-    const start = performance.now();
+    let start = null;
     const duration = 1850;
-    let last = start;
+    let last = null;
 
     const tick = (now) => {
       if (cleaned) return;
-      const dt = Math.min(0.05, (now - last) / 1000);
+      if (start === null) {
+        start = now;
+        last = now;
+      }
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
-      const p = Math.min(1, (now - start) / duration);
+      const p = clampAnimationProgress(now, start, duration);
 
       // Hero levitation + 360° victory spin + elastic scale punch
       const spinEase = 1 - Math.pow(1 - p, 4);
@@ -1150,9 +1176,10 @@ export class BaseCubeView {
     const torqueSign = -Math.sign(targetAngle || 1);
 
     await new Promise((resolve) => {
-      const start = performance.now();
+      let start = null;
       const tick = (now) => {
-        const p = Math.min(1, (now - start) / durationMs);
+        if (start === null) start = now;
+        const p = clampAnimationProgress(now, start, durationMs);
         // Energetic magnetic overshoot spring curve
         const t = p - 1;
         const eased = 1 + overshootC3 * Math.pow(t, 3) + overshootC1 * Math.pow(t, 2);

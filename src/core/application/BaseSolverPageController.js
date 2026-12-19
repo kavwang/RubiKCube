@@ -46,6 +46,7 @@ export class BaseSolverPageController {
     this.selectedFace = "U";
     this.animationBusy = false;
     this.playing = false;
+    this._autoPlayToken = 0;
     this.scrambleMoves = [];
     this.solutionMoves = [];
     this.solutionPhases = [];
@@ -873,19 +874,24 @@ export class BaseSolverPageController {
     }
     if (this.animationBusy) return;
     this.playing = true;
+    const token = ++this._autoPlayToken;
     this.updateControlsState();
 
-    while (this.playing && this.currentStep < this.solutionMoves.length) {
+    while (this.playing && token === this._autoPlayToken && this.currentStep < this.solutionMoves.length) {
       await this.playOneStep();
-      if (!this.playing) break;
+      if (!this.playing || token !== this._autoPlayToken) break;
       await wait(this.getAutoPlayPauseMs());
+      if (!this.playing || token !== this._autoPlayToken) break;
     }
 
-    this.playing = false;
-    this.updateControlsState();
+    if (token === this._autoPlayToken) {
+      this.playing = false;
+      this.updateControlsState();
+    }
   }
 
   stopAuto() {
+    this._autoPlayToken += 1;
     this.playing = false;
     this.updateControlsState();
   }

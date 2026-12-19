@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { LAYER_COORD, MOVE_FACE } from "../domain/two-by-two-constants.js";
 import { makeSolvedStickerState } from "../domain/two-by-two-cube-state.js";
 import { moveTokenToId } from "../domain/two-by-two-moves.js";
-import { BaseCubeView, normalToWorldFace } from "../../../core/infrastructure/base-cube-view.js";
+import { BaseCubeView, normalToWorldFace, snapQuaternionToRightAngles } from "../../../core/infrastructure/base-cube-view.js";
 import {
   CUBE_STICKER_HEX,
   SKIN_CONFIG,
@@ -137,9 +137,8 @@ export class CubeView extends BaseCubeView {
     const rz = Math.round(group.position.z / LAYER_COORD);
     const corner = COORD_TO_CORNER[`${rx},${ry},${rz}`];
     if (!corner) return null;
-    const wq = new THREE.Quaternion();
-    sticker.getWorldQuaternion(wq);
-    const worldFace = normalToWorldFace(new THREE.Vector3(0, 0, 1).applyQuaternion(wq));
+    const localQuat = group.quaternion.clone().multiply(sticker.quaternion);
+    const worldFace = normalToWorldFace(new THREE.Vector3(0, 0, 1).applyQuaternion(localQuat));
     return `${corner}_${worldFace}`;
   }
 
@@ -317,16 +316,18 @@ export class CubeView extends BaseCubeView {
       m.position.x = this.snapLayerCoord(m.position.x);
       m.position.y = this.snapLayerCoord(m.position.y);
       m.position.z = this.snapLayerCoord(m.position.z);
-      m.quaternion.normalize();
+      snapQuaternionToRightAngles(m.quaternion);
     }
   };
 
   applyMoveImmediate(moveId) {
+    this.stopTransientEffects();
     const { axis, targetAngle, layer } = this._getMoveSpec(moveId);
     this.applyPivotImmediate(this.cubeRoot, layer, axis, targetAngle, this._snapLayer);
   }
 
   async animateMove(moveId, durationMs) {
+    this.stopTransientEffects();
     const { axis, targetAngle, layer } = this._getMoveSpec(moveId);
     await this.animatePivot(this.cubeRoot, layer, axis, targetAngle, durationMs, this._snapLayer);
   }

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { LAYER, SPACING } from "../domain/three-by-three-constants.js";
-import { BaseCubeView, normalToWorldFace } from "../../../core/infrastructure/base-cube-view.js";
+import { BaseCubeView, normalToWorldFace, snapQuaternionToRightAngles } from "../../../core/infrastructure/base-cube-view.js";
 import {
   CUBE_STICKER_HEX,
   SKIN_CONFIG,
@@ -123,9 +123,8 @@ export class ThreeByThreeCubeView extends BaseCubeView {
     const rx = Math.round(group.position.x / SPACING);
     const ry = Math.round(group.position.y / SPACING);
     const rz = Math.round(group.position.z / SPACING);
-    const wq = new THREE.Quaternion();
-    sticker.getWorldQuaternion(wq);
-    const worldFace = normalToWorldFace(new THREE.Vector3(0, 0, 1).applyQuaternion(wq));
+    const localQuat = group.quaternion.clone().multiply(sticker.quaternion);
+    const worldFace = normalToWorldFace(new THREE.Vector3(0, 0, 1).applyQuaternion(localQuat));
     return `${rx},${ry},${rz}_${worldFace}`;
   }
 
@@ -219,6 +218,9 @@ export class ThreeByThreeCubeView extends BaseCubeView {
     this._stopWaveRipple();
     this.flushScrambleCascade();
     this.clearHighlights();
+    this.root.position.set(0, 0, 0);
+    this.root.rotation.set(0, 0, 0);
+    this.root.scale.set(1, 1, 1);
     for (const cubie of this.cubies) {
       cubie.position.copy(cubie.userData.defaultPos);
       cubie.rotation.set(0, 0, 0);
@@ -300,17 +302,19 @@ export class ThreeByThreeCubeView extends BaseCubeView {
       cubie.position.x = this.snap(cubie.position.x);
       cubie.position.y = this.snap(cubie.position.y);
       cubie.position.z = this.snap(cubie.position.z);
-      cubie.quaternion.normalize();
+      snapQuaternionToRightAngles(cubie.quaternion);
     }
   };
 
   applyMoveImmediate(move) {
+    this.stopTransientEffects();
     const spec = this.moveSpec(move);
     const layer = this.layerCubies(spec.axis, spec.layer);
     this.applyPivotImmediate(this.root, layer, spec.axis, spec.angle, this.snapCubies);
   }
 
   async animateMove(move, durationMs) {
+    this.stopTransientEffects();
     const spec = this.moveSpec(move);
     const layer = this.layerCubies(spec.axis, spec.layer);
     await this.animatePivot(this.root, layer, spec.axis, spec.angle, durationMs, this.snapCubies);
