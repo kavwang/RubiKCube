@@ -13,10 +13,10 @@ import {
   isSameFaceAsPrevious,
   sampleGridFromImageData,
   validateScannedCube
-} from "../../src/features/camera-scanner/domain/CubeColorClassifier.js";
-import { decodeCubeFromStickers, makeSolvedStickerState } from "../../src/features/two-by-two/domain/two-by-two-cube-state.js";
-import { createCubeEngine } from "../../src/features/three-by-three/domain/three-by-three-cube-engine.js";
-import { validate3x3StickerState } from "../../src/features/three-by-three/domain/three-by-three-validator.js";
+} from "../../../../src/features/camera-scanner/domain/CubeColorClassifier.js";
+import { decodeCubeFromStickers, makeSolvedStickerState } from "../../../../src/features/two-by-two/domain/two-by-two-cube-state.js";
+import { createCubeEngine } from "../../../../src/features/three-by-three/domain/three-by-three-cube-engine.js";
+import { validate3x3StickerState } from "../../../../src/features/three-by-three/domain/three-by-three-validator.js";
 
 test("classifyRgb distinguishes canonical cube colors including white/yellow and red/orange", () => {
   assert.equal(classifyRgb([240, 240, 240]), "U"); // White

@@ -5,11 +5,11 @@ import {
   MOVE_CUBES,
   verifyCubieCube,
   getPermutationParity
-} from "../../src/features/three-by-three/domain/two-phase/cubie-cube.js";
-import { initSolver, solve } from "../../src/features/three-by-three/domain/two-phase/solver.js";
-import { solveFastestPlan } from "../../src/features/three-by-three/domain/three-by-three-fastest-solver.js";
-import { solveLblPlan } from "../../src/features/three-by-three/domain/three-by-three-lbl-solver.js";
-import { createCubeEngine } from "../../src/features/three-by-three/domain/three-by-three-cube-engine.js";
+} from "../../../../../src/features/three-by-three/domain/two-phase/cubie-cube.js";
+import { initSolver, solve } from "../../../../../src/features/three-by-three/domain/two-phase/solver.js";
+import { solveFastestPlan } from "../../../../../src/features/three-by-three/domain/three-by-three-fastest-solver.js";
+import { solveLblPlan } from "../../../../../src/features/three-by-three/domain/three-by-three-lbl-solver.js";
+import { createCubeEngine } from "../../../../../src/features/three-by-three/domain/three-by-three-cube-engine.js";
 
 // Ensure tables are initialized
 initSolver();

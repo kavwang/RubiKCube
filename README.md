@@ -121,8 +121,9 @@ RubiKCube/
 │     └─ three-by-three/             #   3x3 模組（domain 含 validator 與 Kociemba / app / infra / presentation）
 │
 └─ tests/
-   ├─ unit/                          # 單元測試（含架構邊界自動守護測試）
-   ├─ smoke/                         # 冒煙測試 (LBL 與最速解還原驗證)
+   ├─ helpers/                       # 共用測試輔助（JSON module hook）
+   ├─ unit/                          # 單元測試（鏡像 src/core 與 src/features，含架構邊界測試）
+   ├─ smoke/                         # 冒煙測試 (2x2 / 3x3 LBL 與最速解還原驗證)
    └─ e2e/                           # E2E 測試 (Playwright 完整流程驗證)
 ```
 
@@ -130,7 +131,7 @@ RubiKCube/
 
 ## 架構設計（Clean Architecture ＋ Feature-Sliced）
 
-整體採用嚴格單向依賴的四層式分離架構，並透過 [architecture-boundaries.test.js](tests/unit/architecture-boundaries.test.js) 在 CI 中自動驗證依賴規則：
+整體採用嚴格單向依賴的四層式分離架構，並透過 [architecture-boundaries.test.js](tests/unit/core/architecture-boundaries.test.js) 在 CI 中自動驗證依賴規則：
 
 ### 組合根（Composition Root：`src/app/`）
 - 唯一負責將各 Feature 的 `domain`、`infrastructure`、`presentation` 與 Web Worker 注入 `application` 控制器的位置
@@ -195,8 +196,8 @@ npm run test:e2e:ui   # 執行 E2E 測試並開啟 Playwright UI
 - **Two-Phase 魔方物理可解性與群論驗證**（角塊扭轉、稜塊翻轉守恆、置換奇偶性驗證與非法狀態攔截）
 - **LBL 即時階段偵測測試**（3x3 全部 7 階段、2x2 全部 3 階段、與求解器階段推進一致性、不合法狀態過濾）
 - **相機輪廓偵測與色彩分類測試**（手持遮擋、無貼紙細縫、弱光模糊、跨幀追蹤、非魔方背景過濾與可疑角塊定位）
-- **共用架構與結構化契約測試**（`180°` 轉法反演、2x2 打亂公式解析與套用、結構化 `errorCode` 與 `phase.id` 一致性、`i18n` 英文回退插值與階段短標籤）
-- **架構邊界守護測試**（`architecture-boundaries.test.js`：自動驗證 `core` 不依賴 `features/app`、`domain` 純淨無外層依賴、禁止跨 feature 引用、`application` 不直接依賴 `infrastructure/presentation`）
+- **共用架構與結構化契約測試**（`tests/unit/` 鏡像 `src/core` 與 `src/features`：含 `move-notation`、`i18n` 英文回退插值、`error-translator`、`three-by-three-validator`、2x2/3x3 `phase.id` 與 `errorCode`）
+- **架構邊界守護測試**（`tests/unit/core/architecture-boundaries.test.js`：自動驗證 `core` 不依賴 `features/app`、`domain` 純淨無外層依賴、禁止跨 feature 引用、`application` 不直接依賴 `infrastructure/presentation`）
 
 #### 冒煙測試（Smoke Test）
 - 針對 2x2 與 3x3 的 LBL 與速解，各執行 50 輪隨機打亂測試

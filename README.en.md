@@ -121,8 +121,9 @@ RubiKCube/
 │     └─ three-by-three/             #   3x3 slice (domain w/ validator & Kociemba / app / infra / presentation)
 │
 └─ tests/
-   ├─ unit/                          # Unit tests (including automated architecture-boundary guard)
-   ├─ smoke/                         # Smoke tests (solvability & verification)
+   ├─ helpers/                       # Shared test helpers (JSON module hook)
+   ├─ unit/                          # Unit tests (mirrors src/core & src/features + boundary guard)
+   ├─ smoke/                         # Smoke tests (2x2 / 3x3 solvability & verification)
    └─ e2e/                           # E2E tests (Playwright UI verification)
 ```
 
@@ -130,7 +131,7 @@ RubiKCube/
 
 ## Architecture Design (Clean Architecture + Feature-Sliced)
 
-The codebase enforces strict one-way dependencies across four layers, automatically checked in CI by [architecture-boundaries.test.js](tests/unit/architecture-boundaries.test.js):
+The codebase enforces strict one-way dependencies across four layers, automatically checked in CI by [architecture-boundaries.test.js](tests/unit/core/architecture-boundaries.test.js):
 
 ### Composition Root (`src/app/`)
 - The only place allowed to wire concrete `domain`, `infrastructure`, `presentation`, and Web Worker implementations into `application` controllers.
@@ -194,8 +195,8 @@ npm run test:e2e:ui   # Run E2E tests with Playwright UI
 - **Two-Phase physical solvability validation** (group theory parity checks, corner twist and edge flip conservation, invalid state rejection).
 - **Real-time LBL stage detection** (all 7 stages for 3x3, all 3 stages for 2x2, monotonic solver-phase consistency, and invalid-state handling).
 - **Camera contour detection & color classification** (handheld grips, stickerless seams, dim/blurry frames, temporal tracking, non-cube rejection, and suspect corner mapping).
-- **Shared architecture & structured contracts** (`180°` move inversion, 2x2 formula parser/evaluator, structured `errorCode`s, canonical `phase.id` outputs, `i18n` fallback interpolation, and phase-id short labels).
-- **Automated architecture boundary guard** (`architecture-boundaries.test.js`: enforces zero `core -> features/app` imports, pure `domain` layers, zero cross-feature imports, and zero `application -> infrastructure/presentation` imports).
+- **Core & feature contract tests** (`tests/unit/` mirrors `src/core` & `src/features`: `move-notation`, `i18n` fallback interpolation, `error-translator`, `three-by-three-validator`, and 2x2/3x3 `phase.id` & `errorCode` outputs).
+- **Automated architecture boundary guard** (`tests/unit/core/architecture-boundaries.test.js`: enforces zero `core -> features/app` imports, pure `domain` layers, zero cross-feature imports, and zero `application -> infrastructure/presentation` imports).
 
 #### Smoke Tests
 - Runs 50 random scrambles through both LBL and Kociemba solvers (for 3x3) and LBL/Optimal solvers (for 2x2).

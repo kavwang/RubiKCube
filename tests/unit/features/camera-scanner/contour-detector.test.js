@@ -4,8 +4,8 @@ import test from "node:test";
 import {
   detectCubeContour,
   sampleQuadGridFromImageData
-} from "../../src/features/camera-scanner/domain/CubeContourDetector.js";
-import { CANONICAL_FACE_RGB, classifyFaceSamples } from "../../src/features/camera-scanner/domain/CubeColorClassifier.js";
+} from "../../../../src/features/camera-scanner/domain/CubeContourDetector.js";
+import { CANONICAL_FACE_RGB, classifyFaceSamples } from "../../../../src/features/camera-scanner/domain/CubeColorClassifier.js";
 
 function renderSyntheticCubeImage({
   width = 240,

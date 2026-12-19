@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CubieCube, MOVE_CUBES } from "../../src/features/three-by-three/domain/two-phase/cubie-cube.js";
+import { CubieCube, MOVE_CUBES } from "../../../../../src/features/three-by-three/domain/two-phase/cubie-cube.js";
 import {
   getTwist, setTwist, TWIST_COUNT,
   getFlip, setFlip, FLIP_COUNT,
@@ -8,7 +8,7 @@ import {
   getCornerPerm, setCornerPerm, CORNER_PERM_COUNT,
   getEdgePerm, setEdgePerm, EDGE_PERM_COUNT,
   getUDSlicePerm, setUDSlicePerm, UDSLICE_PERM_COUNT
-} from "../../src/features/three-by-three/domain/two-phase/coordinates.js";
+} from "../../../../../src/features/three-by-three/domain/two-phase/coordinates.js";
 
 test("Coordinates: twist roundtrip on random states", () => {
   const cube = new CubieCube();
