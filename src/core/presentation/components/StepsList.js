@@ -23,13 +23,31 @@ const PHASE_KEYS = {
   "最速解還原步驟": "phases.optimal_3x3"
 };
 
+// Ordered longest-first so short 4-move triggers never shadow full OLL/PLL algorithms.
 const KNOWN_TRIGGERS = [
-  { seq: ["R", "U", "R'", "U'"], label: "R U R' U'" },
-  { seq: ["R'", "D'", "R", "D"], label: "R' D' R D" },
-  { seq: ["R", "U", "R'", "U", "R", "U2", "R'"], labelKey: "algorithms.sune" },
+  // 3x3 & 2x2 D-layer PLL
+  { seq: ["F'", "R'", "D", "R", "D", "R'", "D'", "R", "F", "R'", "D'", "R", "D", "R", "F'", "R'", "F"], labelKey: "algorithms.diagonal" },
+  { seq: ["R'", "D'", "R", "D", "R", "F'", "R2", "D", "R", "D", "R'", "D'", "R", "F"], labelKey: "algorithms.adjacent" },
+  { seq: ["B2", "D", "L", "R'", "B2", "L'", "R", "D", "B2"], labelKey: "algorithms.edgePll" },
+  { seq: ["B2", "D'", "R'", "L", "B2", "R", "L'", "D'", "B2"], labelKey: "algorithms.edgePll" },
+  // 2x2 D-layer OLL (9 & 8 moves)
+  { seq: ["R'", "D2", "R2", "D", "R2", "D", "R2", "D2", "R'"], labelKey: "algorithms.pi" },
+  { seq: ["R'", "D'", "R", "D", "R", "F'", "R'", "F"], labelKey: "algorithms.headlights" },
+  { seq: ["F'", "R", "F", "R'", "D'", "R'", "D", "R"], labelKey: "algorithms.bowtie" },
+  // 3x3 & 2x2 D-layer Sune / Anti-Sune (7 moves)
+  { seq: ["R", "D", "R'", "D", "R", "D2", "R'"], labelKey: "algorithms.sune" },
+  { seq: ["R'", "D'", "R", "D'", "R'", "D2", "R"], labelKey: "algorithms.sune" },
+  { seq: ["R", "D2", "R'", "D'", "R", "D'", "R'"], labelKey: "algorithms.antisune" },
   { seq: ["R'", "D2", "R", "D", "R'", "D", "R"], labelKey: "algorithms.antisune" },
-  { seq: ["F", "R", "U", "R'", "U'", "F'"], label: "F (R U R' U') F'" },
-  { seq: ["R", "U", "R'", "U'", "R'", "F", "R2", "U'", "R'", "U'", "R", "U", "R'", "F'"], labelKey: "algorithms.adjacent" }
+  // 3x3 Yellow Cross EO & 2x2 OLL (6 & 5 moves)
+  { seq: ["B", "R", "D", "R'", "D'", "B'"], labelKey: "algorithms.yellowCross" },
+  { seq: ["B", "D", "R", "D'", "R'", "B'"], labelKey: "algorithms.yellowCross" },
+  { seq: ["F'", "R'", "D'", "R", "D", "F"], labelKey: "algorithms.chameleon" },
+  { seq: ["R2", "D2", "R'", "D2", "R2"], labelKey: "algorithms.h" },
+  // Short 4-move triggers
+  { seq: ["R'", "D'", "R", "D"], label: "R' D' R D" },
+  { seq: ["R", "D", "R'", "D'"], label: "R D R' D'" },
+  { seq: ["R", "U", "R'", "U'"], label: "R U R' U'" }
 ];
 
 function getPhaseDisplayInfo(phase) {
@@ -46,7 +64,7 @@ function getPhaseDisplayInfo(phase) {
   return { title, goal: goal !== goalKey ? goal : '' };
 }
 
-function detectTriggersInMoves(moves) {
+export function detectTriggersInMoves(moves) {
   const tokens = moves.map((m) => (typeof m === 'number' ? moveToText(m) : m));
   const badges = new Map();
   let i = 0;

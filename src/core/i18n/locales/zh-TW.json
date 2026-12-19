@@ -186,6 +186,8 @@
     "goal_3x3_p7": "目標：交換底層稜塊位置，完成整顆魔方復原"
   },
   "algorithms": {
+    "yellowCross": "黃十字公式 (EO)",
+    "edgePll": "三稜輪換 (U-perm)",
     "sune": "Sune (小魚 1)",
     "antisune": "Anti-Sune (小魚 2)",
     "h": "H (雙魚)",

@@ -23,6 +23,9 @@ import { generatePruningTables } from "./pruning-tables.js";
 // Module-level state (initialized by initSolver)
 // ============================================================
 
+const IS_PHASE2_MOVE = new Uint8Array(18);
+for (const m of PHASE2_MOVES) IS_PHASE2_MOVE[m] = 1;
+
 let twistMove, flipMove, udSliceMove;
 let cornerPermMove, edgePermMove, udSlicePermMove;
 let pruneTwistSlice, pruneFlipSlice;
@@ -80,6 +83,20 @@ function canDoMove(m, lastMove) {
   return true;
 }
 
+/**
+ * Checks if the first Phase 2 move `m` can follow the last Phase 1 move `lastP1Move`.
+ * Always blocks same-face moves, but only enforces opposite-face ordering when
+ * `lastP1Move` itself belongs to Phase 2 (so e.g. `R2` is allowed after `L`).
+ */
+function canDoPhase2FirstMove(m, lastP1Move) {
+  if (lastP1Move === -1) return true;
+  const face = Math.floor(m / 3);
+  const lastFace = Math.floor(lastP1Move / 3);
+  if (face === lastFace) return false;
+  if (IS_PHASE2_MOVE[lastP1Move] && face % 3 === lastFace % 3 && face < lastFace) return false;
+  return true;
+}
+
 // ============================================================
 // Phase 1 IDA* search
 // ============================================================
@@ -91,7 +108,7 @@ function canDoMove(m, lastMove) {
  *
  * @returns {boolean} true if search should stop
  */
-function phase1Search(twist, flip, udSlice, depth, lastMove, moves, onSolution) {
+function phase1Search(twist, flip, udSlice, depth, lastMove, moves, onSolution, startInG1, hardDeadline) {
   // Pruning: heuristic exceeds remaining depth
   const h = Math.max(
     pruneTwistSlice[twist * UDSLICE_COUNT + udSlice],
@@ -102,10 +119,17 @@ function phase1Search(twist, flip, udSlice, depth, lastMove, moves, onSolution) 
   // Goal check
   if (depth === 0) {
     if (twist === 0 && flip === 0 && udSlice === 0) {
+      if (moves.length > 0 && IS_PHASE2_MOVE[lastMove]) return false;
       return onSolution(moves);
     }
     return false;
   }
+
+  // Already reached G1 before reaching the target depth — covered at a smaller maxDepth1
+  if (!startInG1 && twist === 0 && flip === 0 && udSlice === 0) return false;
+
+  // Safety timeout guard to avoid hanging on extreme deep searches
+  if (depth >= 4 && performance.now() > hardDeadline) return true;
 
   // Try all 18 moves
   for (let m = 0; m < 18; m++) {
@@ -116,7 +140,7 @@ function phase1Search(twist, flip, udSlice, depth, lastMove, moves, onSolution) 
     const newSlice   = udSliceMove[udSlice * 18 + m];
 
     moves.push(m);
-    const stop = phase1Search(newTwist, newFlip, newSlice, depth - 1, m, moves, onSolution);
+    const stop = phase1Search(newTwist, newFlip, newSlice, depth - 1, m, moves, onSolution, startInG1, hardDeadline);
     moves.pop();
     if (stop) return true;
   }
@@ -131,7 +155,7 @@ function phase1Search(twist, flip, udSlice, depth, lastMove, moves, onSolution) 
  * Depth-limited DFS for Phase 2.
  * @returns {number[]|null} move list if solution found, null otherwise
  */
-function phase2Search(cp, ep, udsp, depth, lastMove, moves) {
+function phase2Search(cp, ep, udsp, depth, lastMove, moves, isFirstMove = false) {
   const h = Math.max(
     pruneCornerSlice[cp * UDSLICE_PERM_COUNT + udsp],
     pruneEdgeSlice[ep * UDSLICE_PERM_COUNT + udsp]
@@ -147,14 +171,15 @@ function phase2Search(cp, ep, udsp, depth, lastMove, moves) {
 
   for (let mi = 0; mi < PHASE2_MOVE_COUNT; mi++) {
     const m = PHASE2_MOVES[mi]; // actual move index (0–17)
-    if (!canDoMove(m, lastMove)) continue;
+    const allowed = isFirstMove ? canDoPhase2FirstMove(m, lastMove) : canDoMove(m, lastMove);
+    if (!allowed) continue;
 
     const newCp   = cornerPermMove[cp * PHASE2_MOVE_COUNT + mi];
     const newEp   = edgePermMove[ep * PHASE2_MOVE_COUNT + mi];
     const newUdsp = udSlicePermMove[udsp * PHASE2_MOVE_COUNT + mi];
 
     moves.push(m);
-    const result = phase2Search(newCp, newEp, newUdsp, depth - 1, m, moves);
+    const result = phase2Search(newCp, newEp, newUdsp, depth - 1, m, moves, false);
     if (result) return result;
     moves.pop();
   }
@@ -173,7 +198,7 @@ function solvePhase2(cp, ep, udsp, maxDepth, lastP1Move) {
   );
 
   for (let d = minDist; d <= maxDepth; d++) {
-    const result = phase2Search(cp, ep, udsp, d, lastP1Move, []);
+    const result = phase2Search(cp, ep, udsp, d, lastP1Move, [], true);
     if (result) return result;
   }
   return null;
@@ -203,17 +228,22 @@ export function solve(cubieCube) {
   const flip0    = getFlip(cubieCube);
   const udSlice0 = getUDSlice(cubieCube);
 
+  const startInG1 = twist0 === 0 && flip0 === 0 && udSlice0 === 0;
+
   let bestSolution = null;
-  let bestLength = 23; // Upper bound for solution length
+  let bestLength = 31; // Generous initial upper bound so valid hard cubes always yield a solution
   const TARGET_LENGTH = 20;
   const TIME_BUDGET_MS = 200;
+  const HARD_TIMEOUT_MS = 3000;
   const startTime = performance.now();
+  const hardDeadline = startTime + HARD_TIMEOUT_MS;
 
-  // Try increasing Phase 1 depths (maximum distance to G1 is mathematically 12)
-  const maxPhase1Depth = 12;
+  // Try increasing Phase 1 depths (allow up to 18 as fallback when shorter Phase 1 exits exceed budget)
+  const maxPhase1Depth = 18;
   for (let maxDepth1 = 0; maxDepth1 <= maxPhase1Depth; maxDepth1++) {
     if (bestSolution && (maxDepth1 >= bestLength || bestLength <= TARGET_LENGTH)) break;
     if (bestSolution && performance.now() - startTime > TIME_BUDGET_MS) break;
+    if (performance.now() > hardDeadline) break;
 
     const stop = phase1Search(twist0, flip0, udSlice0, maxDepth1, -1, [],
       (p1Moves) => {
@@ -242,10 +272,14 @@ export function solve(cubieCube) {
           }
           return false;
         }
-        return bestSolution !== null && performance.now() - startTime > TIME_BUDGET_MS;
-      }
+        return (bestSolution !== null && performance.now() - startTime > TIME_BUDGET_MS)
+          || performance.now() > hardDeadline;
+      },
+      startInG1,
+      hardDeadline
     );
     if (stop && bestSolution) break;
+    if (performance.now() > hardDeadline) break;
   }
 
   if (!bestSolution) return null;

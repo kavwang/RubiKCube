@@ -484,12 +484,19 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
     const canvas = page.locator('#viewer canvas');
     const box = await canvas.boundingBox();
     expect(box).toBeTruthy();
+    // Clip to the central cube area to avoid desktop floating HUD overlays affecting stability comparison
+    const cubeClip = {
+      x: Math.round(box.x + box.width * 0.3),
+      y: Math.round(box.y + box.height * 0.22),
+      width: Math.round(box.width * 0.4),
+      height: Math.round(box.height * 0.5)
+    };
     // Wait for the 1.85s celebration animation + CSS transition to finish, then verify canvas is stable before dragging
     let beforeDrag;
     await expect(async () => {
-      const s1 = await canvas.screenshot({ animations: 'disabled' });
+      const s1 = await page.screenshot({ clip: cubeClip, animations: 'disabled' });
       await page.waitForTimeout(200);
-      const s2 = await canvas.screenshot({ animations: 'disabled' });
+      const s2 = await page.screenshot({ clip: cubeClip, animations: 'disabled' });
       expect(Buffer.compare(s1, s2)).toBe(0);
       beforeDrag = s2;
     }).toPass({ timeout: 10000 });
@@ -498,7 +505,7 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
     await page.mouse.move(box.x + box.width * 0.5 + 80, box.y + box.height * 0.5 + 30, { steps: 6 });
     await page.mouse.up();
     await page.waitForTimeout(200);
-    const afterDrag = await canvas.screenshot({ animations: 'disabled' });
+    const afterDrag = await page.screenshot({ clip: cubeClip, animations: 'disabled' });
     expect(Buffer.compare(beforeDrag, afterDrag)).not.toBe(0);
 
     // 4. Method toggle on formula scramble must preserve ?scramble= in share URL

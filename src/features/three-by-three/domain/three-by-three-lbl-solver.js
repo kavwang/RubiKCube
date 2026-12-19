@@ -15,6 +15,7 @@ import {
 } from "./three-by-three-constants.js";
 import { facelets54ToCubieCube } from "./two-phase/facelet-parser.js";
 import { verifyCubieCube } from "./two-phase/cubie-cube.js";
+import { simplifyMoveTokens } from "../../../core/domain/move-notation.js";
 
 function findCornerPieceSlot(state, targetColors) {
   for (let slotIdx = 0; slotIdx < CORNER_SLOTS.length; slotIdx += 1) {
@@ -135,20 +136,26 @@ function solvePhase2BFS(startState, target, locked, engine) {
   return { ok: false, moves: [] };
 }
 
+function isDTurnMacro(macroId) {
+  return macroId === "D" || macroId === "D2" || macroId === "D'";
+}
+
 function solveWithMacros(startState, macros, goalFn, maxDepth, engine) {
   if (goalFn(startState)) return { ok: true, state: startState, moves: [] };
 
-  const queue = [{ state: startState, moves: [], depth: 0 }];
+  const queue = [{ state: startState, moves: [], depth: 0, lastMacroId: null }];
   const seen = new Set([startState.join("")]);
   let head = 0;
 
   while (head < queue.length) {
-    const { state, moves, depth } = queue[head];
+    const { state, moves, depth, lastMacroId } = queue[head];
     head += 1;
 
     if (depth >= maxDepth) continue;
 
     for (const macro of macros) {
+      if (isDTurnMacro(lastMacroId) && isDTurnMacro(macro.id)) continue;
+
       const nextState = engine.applyMoveTokens(state, macro.moves);
       const nextMoves = [...moves, ...macro.moves];
 
@@ -157,7 +164,7 @@ function solveWithMacros(startState, macros, goalFn, maxDepth, engine) {
       const key = nextState.join("");
       if (seen.has(key)) continue;
       seen.add(key);
-      queue.push({ state: nextState, moves: nextMoves, depth: depth + 1 });
+      queue.push({ state: nextState, moves: nextMoves, depth: depth + 1, lastMacroId: macro.id });
     }
   }
 
@@ -191,7 +198,15 @@ export function solveLblPlan(scrambleState, engine) {
   const phases = [];
   const locked = new Set();
 
-  const crossStart = moves.length;
+  function pushPhase(id, name, rawPhaseMoves) {
+    const simplified = simplifyMoveTokens(rawPhaseMoves);
+    if (simplified.length === 0) return;
+    const startIdx = moves.length;
+    moves.push(...simplified);
+    phases.push({ id, name, startIdx, endIdx: moves.length });
+  }
+
+  const crossRaw = [];
   for (let i = 0; i < LBL_TARGETS.firstLayerEdges.length; i += 1) {
     const target = LBL_TARGETS.firstLayerEdges[i];
     const result = solveCrossEdgeBFS(state, target, [...locked], engine);
@@ -199,14 +214,12 @@ export function solveLblPlan(scrambleState, engine) {
       return { ok: false, message: `LBL 第一層十字第 ${i + 1} 塊失敗，請換一組打亂再試。` };
     }
     state = engine.applyMoveTokens(state, result.moves);
-    moves.push(...result.moves);
+    crossRaw.push(...result.moves);
     for (const idx of target) locked.add(idx);
   }
-  if (moves.length > crossStart) {
-    phases.push({ id: "lbl_3x3_p1", name: "第一層：白色十字", startIdx: crossStart, endIdx: moves.length });
-  }
+  pushPhase("lbl_3x3_p1", "第一層：白色十字", crossRaw);
 
-  const cornersStart = moves.length;
+  const cornersRaw = [];
   for (let i = 0; i < LBL_TARGETS.firstLayerCorners.length; i += 1) {
     const target = LBL_TARGETS.firstLayerCorners[i];
     const targetColors = new Set(target.map((idx) => engine.SOLVED_FACELETS[idx]));
@@ -219,7 +232,7 @@ export function solveLblPlan(scrambleState, engine) {
     if (slot <= 4 && slot !== targetSlot) {
       const preMoves = BRING_DOWN_MOVES[slot];
       state = engine.applyMoveTokens(state, preMoves);
-      moves.push(...preMoves);
+      cornersRaw.push(...preMoves);
     }
 
     const allowedFaces = [...CORNER_SLOT_SIDE_FACES[i], "D"];
@@ -228,14 +241,12 @@ export function solveLblPlan(scrambleState, engine) {
       return { ok: false, message: `LBL 第一層角塊第 ${i + 1} 塊失敗，請換一組打亂再試。` };
     }
     state = engine.applyMoveTokens(state, result.moves);
-    moves.push(...result.moves);
+    cornersRaw.push(...result.moves);
     for (const idx of target) locked.add(idx);
   }
-  if (moves.length > cornersStart) {
-    phases.push({ id: "lbl_3x3_p2", name: "第一層：白色角塊", startIdx: cornersStart, endIdx: moves.length });
-  }
+  pushPhase("lbl_3x3_p2", "第一層：白色角塊", cornersRaw);
 
-  const middleStart = moves.length;
+  const middleRaw = [];
   for (let i = 0; i < LBL_TARGETS.secondLayerEdges.length; i += 1) {
     const target = LBL_TARGETS.secondLayerEdges[i];
     const result = solvePhase2BFS(state, target, [...locked], engine);
@@ -243,14 +254,11 @@ export function solveLblPlan(scrambleState, engine) {
       return { ok: false, message: `LBL 第二層稜塊第 ${i + 1} 塊失敗，請換一組打亂再試。` };
     }
     state = engine.applyMoveTokens(state, result.moves);
-    moves.push(...result.moves);
+    middleRaw.push(...result.moves);
     for (const idx of target) locked.add(idx);
   }
-  if (moves.length > middleStart) {
-    phases.push({ id: "lbl_3x3_p3", name: "第二層：中層稜塊", startIdx: middleStart, endIdx: moves.length });
-  }
+  pushPhase("lbl_3x3_p3", "第二層：中層稜塊", middleRaw);
 
-  const eoStart = moves.length;
   const eoGoalIndices = [...locked, ...LBL_TARGETS.lastLayerEdgeOrientation];
   const eoGoal = (s) => eoGoalIndices.every((idx) => s[idx] === engine.SOLVED_FACELETS[idx]);
   const eoMacros = [
@@ -265,13 +273,9 @@ export function solveLblPlan(scrambleState, engine) {
     return { ok: false, message: "LBL 第三層黃十字定向失敗，請換一組打亂再試。" };
   }
   state = eoResult.state;
-  moves.push(...eoResult.moves);
+  pushPhase("lbl_3x3_p4", "第三層：黃十字定向", eoResult.moves);
   for (const idx of LBL_TARGETS.lastLayerEdgeOrientation) locked.add(idx);
-  if (moves.length > eoStart) {
-    phases.push({ id: "lbl_3x3_p4", name: "第三層：黃十字定向", startIdx: eoStart, endIdx: moves.length });
-  }
 
-  const coStart = moves.length;
   const coGoalIndices = [...locked, ...LBL_TARGETS.lastLayerCornerOrientation];
   const coGoal = (s) => coGoalIndices.every((idx) => s[idx] === engine.SOLVED_FACELETS[idx]);
   const coMacros = [
@@ -286,13 +290,9 @@ export function solveLblPlan(scrambleState, engine) {
     return { ok: false, message: "LBL 第三層黃角定向失敗，請換一組打亂再試。" };
   }
   state = coResult.state;
-  moves.push(...coResult.moves);
+  pushPhase("lbl_3x3_p5", "第三層：黃角定向", coResult.moves);
   for (const idx of LBL_TARGETS.lastLayerCornerOrientation) locked.add(idx);
-  if (moves.length > coStart) {
-    phases.push({ id: "lbl_3x3_p5", name: "第三層：黃角定向", startIdx: coStart, endIdx: moves.length });
-  }
 
-  const cpStart = moves.length;
   const cpGoalIndices = [...locked, ...LBL_TARGETS.lastLayerCornerPermutation];
   const cpGoal = (s) => cpGoalIndices.every((idx) => s[idx] === engine.SOLVED_FACELETS[idx]);
   const cpMacros = [
@@ -307,13 +307,9 @@ export function solveLblPlan(scrambleState, engine) {
     return { ok: false, message: "LBL 第三層頂角置換失敗，請換一組打亂再試。" };
   }
   state = cpResult.state;
-  moves.push(...cpResult.moves);
+  pushPhase("lbl_3x3_p6", "第三層：頂角置換", cpResult.moves);
   for (const idx of LBL_TARGETS.lastLayerCornerPermutation) locked.add(idx);
-  if (moves.length > cpStart) {
-    phases.push({ id: "lbl_3x3_p6", name: "第三層：頂角置換", startIdx: cpStart, endIdx: moves.length });
-  }
 
-  const epStart = moves.length;
   const epMacros = [
     { id: "D", moves: ["D"] },
     { id: "D2", moves: ["D2"] },
@@ -326,10 +322,7 @@ export function solveLblPlan(scrambleState, engine) {
     return { ok: false, message: "LBL 第三層頂稜置換失敗，請換一組打亂再試。" };
   }
   state = epResult.state;
-  moves.push(...epResult.moves);
-  if (moves.length > epStart) {
-    phases.push({ id: "lbl_3x3_p7", name: "第三層：頂稜置換", startIdx: epStart, endIdx: moves.length });
-  }
+  pushPhase("lbl_3x3_p7", "第三層：頂稜置換", epResult.moves);
 
   if (!engine.isCubeSolved(state)) {
     return { ok: false, message: "求解流程未收斂到復原狀態，請重新打亂再試。" };

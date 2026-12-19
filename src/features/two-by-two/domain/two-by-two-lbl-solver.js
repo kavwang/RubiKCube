@@ -4,6 +4,7 @@ import {
   encodeOri,
   encodePerm
 } from "./two-by-two-moves.js";
+import { simplifyMoveIds } from "../../../core/domain/move-notation.js";
 
 // Helper to parse standard move notation (e.g. "R", "D2", "F'") into move IDs (0..17)
 function parseMove(m) {
@@ -146,6 +147,10 @@ function solvePhase1(cpStart, coStart) {
   return null;
 }
 
+function isDTurnTransition(trans) {
+  return trans.moves.length === 1 && Math.floor(trans.moves[0] / 3) === 3;
+}
+
 // Phase 2: Orient D layer (OLL) using D-turns and 7 standard D-layer OLL algorithms
 function solvePhase2(cpStart, coStart) {
   if (encodeOri(coStart) === 0) return [];
@@ -153,7 +158,7 @@ function solvePhase2(cpStart, coStart) {
   const transitions = [...D_TURNS, ...OLL_ALGS];
   const getKey = (cp, co) => encodePerm(cp) * 2187 + encodeOri(co);
 
-  const queue = [{ cp: cpStart, co: coStart, depth: 0, moves: null, parent: null }];
+  const queue = [{ cp: cpStart, co: coStart, depth: 0, moves: null, parent: null, lastWasD: false }];
   const visited = new Set([getKey(cpStart, coStart)]);
   let head = 0;
 
@@ -162,6 +167,9 @@ function solvePhase2(cpStart, coStart) {
     if (node.depth >= 4) continue;
 
     for (const trans of transitions) {
+      const isD = isDTurnTransition(trans);
+      if (node.lastWasD && isD) continue;
+
       const nextState = applyTransition(node.cp, node.co, trans);
       if (encodeOri(nextState.co) === 0) {
         return [...reconstructMoves(node), ...trans.moves];
@@ -175,7 +183,8 @@ function solvePhase2(cpStart, coStart) {
           co: nextState.co,
           depth: node.depth + 1,
           moves: trans.moves,
-          parent: node
+          parent: node,
+          lastWasD: isD
         });
       }
     }
@@ -188,7 +197,7 @@ function solvePhase3(cpStart, coStart) {
   if (encodePerm(cpStart) === 0) return [];
 
   const transitions = [...D_TURNS, ...PLL_ALGS];
-  const queue = [{ cp: cpStart, co: coStart, depth: 0, moves: null, parent: null }];
+  const queue = [{ cp: cpStart, co: coStart, depth: 0, moves: null, parent: null, lastWasD: false }];
   const visited = new Set([encodePerm(cpStart)]);
   let head = 0;
 
@@ -197,6 +206,9 @@ function solvePhase3(cpStart, coStart) {
     if (node.depth >= 4) continue;
 
     for (const trans of transitions) {
+      const isD = isDTurnTransition(trans);
+      if (node.lastWasD && isD) continue;
+
       const nextState = applyTransition(node.cp, node.co, trans);
       const nextPerm = encodePerm(nextState.cp);
       if (nextPerm === 0) {
@@ -210,7 +222,8 @@ function solvePhase3(cpStart, coStart) {
           co: nextState.co,
           depth: node.depth + 1,
           moves: trans.moves,
-          parent: node
+          parent: node,
+          lastWasD: isD
         });
       }
     }
@@ -241,21 +254,25 @@ export function solveLbl2x2(cp, co) {
     return { ok: false, message: "第三階段（頂層角塊調整）求解失敗，請檢查顏色輸入。" };
   }
 
-  const allMoves = [...phase1Moves, ...phase2Moves, ...phase3Moves];
+  const p1 = simplifyMoveIds(phase1Moves);
+  const p2 = simplifyMoveIds(phase2Moves);
+  const p3 = simplifyMoveIds(phase3Moves);
+
+  const allMoves = [...p1, ...p2, ...p3];
 
   // Group moves by phases for UI tutorial steps
   const phases = [
-    { id: "lbl_2x2_p1", name: "第一階段：復原第一層", startIdx: 0, endIdx: phase1Moves.length },
+    { id: "lbl_2x2_p1", name: "第一階段：復原第一層", startIdx: 0, endIdx: p1.length },
     {
       id: "lbl_2x2_p2",
       name: "第二階段：對齊底面方向 (OLL)",
-      startIdx: phase1Moves.length,
-      endIdx: phase1Moves.length + phase2Moves.length
+      startIdx: p1.length,
+      endIdx: p1.length + p2.length
     },
     {
       id: "lbl_2x2_p3",
       name: "第三階段：調整底層位置 (PLL)",
-      startIdx: phase1Moves.length + phase2Moves.length,
+      startIdx: p1.length + p2.length,
       endIdx: allMoves.length
     }
   ];

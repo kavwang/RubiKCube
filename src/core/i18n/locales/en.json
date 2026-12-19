@@ -186,6 +186,8 @@
     "goal_3x3_p7": "Goal: Permute the last-layer edges to finish the cube"
   },
   "algorithms": {
+    "yellowCross": "Yellow Cross (EO)",
+    "edgePll": "Edge 3-Cycle (U-perm)",
     "sune": "Sune (Fish 1)",
     "antisune": "Anti-Sune (Fish 2)",
     "h": "H (Double Fish)",
