@@ -80,14 +80,13 @@
 
 ## 專案結構
 
+專案採用 **Clean Architecture ＋ Feature-Sliced** 四層式架構（`domain` / `application` / `infrastructure` / `presentation`），並以 `src/app/` 作為唯一的依賴注入組合根（Composition Root）：
+
 ```text
 RubiKCube/
-├─ index.html                        # 首頁
-├─ two-by-two.html                   # 2x2 頁面
-├─ three-by-three.html               # 3x3 頁面
-├─ home-page.js                      # 首頁進入點 (Entry point)
-├─ two-by-two.js                     # 2x2 進入點 (Entry point)
-├─ three-by-three.js                 # 3x3 進入點 (Entry point)
+├─ index.html                        # 首頁進入點 (-> src/app/home.js)
+├─ two-by-two.html                   # 2x2 頁面進入點 (-> src/app/two-by-two.js)
+├─ three-by-three.html               # 3x3 頁面進入點 (-> src/app/three-by-three.js)
 ├─ vite.config.js                    # Vite 打包工具設定檔
 ├─ package.json                      # NPM 腳本與相依套件定義
 ├─ playwright.config.js              # Playwright E2E 測試設定檔
@@ -102,58 +101,53 @@ RubiKCube/
 │  └─ sw.js                          # Network-First 離線 Service Worker
 │
 ├─ src/
-│  ├─ i18n/                          # 多語系文案設定 (zh-TW / en)
-│  ├─ shared/                        # 共用應用控制器、元件、相機模組、3D 視覺與工具
-│  │  ├─ application/                #   BaseSolverPageController（播放、Undo/Redo、URL 分享）
-│  │  ├─ camera/                     #   相機串流、輪廓偵測與色彩校正辨識
-│  │  ├─ components/                 #   Panel、ColorPalette、2D 展開圖、階段條、公式鍵盤等 UI 元件
-│  │  ├─ infrastructure/             #   BaseCubeView 與 PBR 皮膚/燈光/導引箭頭/方位標記模組
-│  │  └─ utils/                      #   DOM 輔助、結構化錯誤翻譯、步數描述、PWA 註冊、減敏偵測與音效合成
-│  ├─ styles/                        # TailwindCSS 全域樣式、環境光暈與主題設定
-│  ├─ two-by-two/                    # 2x2 模組（Clean Architecture）
-│  │  ├─ application/                #   狀態與事件控制器、Web Worker
-│  │  ├─ domain/                     #   LBL / 速解邏輯、方塊狀態管理
-│  │  └─ infrastructure/             #   Three.js 3D 繪製
+│  ├─ app/                           # Composition Root（組裝 DI、Worker、View 與 Validator）
+│  │  ├─ home.js
+│  │  ├─ two-by-two.js
+│  │  └─ three-by-three.js
 │  │
-│  └─ three-by-three/                # 3x3 模組（Clean Architecture）
-│     ├─ application/                #   狀態與事件控制器、Web Worker
-│     ├─ domain/                     #   LBL 解法、方塊狀態管理
-│     │  └─ two-phase/               #   自行開發的 Kociemba 求解器模組
-│     │     ├─ cubie-cube.js         #     方塊表示法與移動
-│     │     ├─ coordinates.js        #     座標編碼與解碼
-│     │     ├─ move-tables.js        #     預先計算的移動表
-│     │     ├─ pruning-tables.js     #     BFS 剪枝啟發函數表
-│     │     ├─ solver.js             #     IDA* 搜尋演算法主體
-│     │     └─ facelet-parser.js     #     54 面貼紙解析
-│     └─ infrastructure/             #   Three.js 3D 繪製與動畫
+│  ├─ core/                          # 共用基礎層（嚴格禁止反向依賴 features/ 或 app/）
+│  │  ├─ domain/                     #   move-notation.js（純轉法記號與反演）
+│  │  ├─ application/                #   BaseSolverPageController（依賴注入版）
+│  │  ├─ infrastructure/             #   BaseCubeView、PBR 視覺/燈光、音效、PWA、減敏偵測
+│  │  ├─ presentation/               #   dom-helpers、錯誤翻譯與 18 個共用 UI 元件
+│  │  ├─ i18n/                       #   多語系設定 (zh-TW / en)
+│  │  └─ styles/                     #   TailwindCSS v4 全域樣式、環境光暈與主題
+│  │
+│  └─ features/                      # 獨立功能切片（彼此禁止跨 feature 直接依賴）
+│     ├─ home/                       #   首頁（3D 預覽渲染與頁面初始化）
+│     ├─ camera-scanner/             #   相機掃描（domain 純演算法 / infra 串流 / presentation 彈窗）
+│     ├─ two-by-two/                 #   2x2 模組（domain / application / infrastructure / presentation）
+│     └─ three-by-three/             #   3x3 模組（domain 含 validator 與 Kociemba / app / infra / presentation）
 │
 └─ tests/
-   ├─ unit/                          # 單元測試 (Cube Engine, Two-Phase)
+   ├─ unit/                          # 單元測試（含架構邊界自動守護測試）
    ├─ smoke/                         # 冒煙測試 (LBL 與最速解還原驗證)
    └─ e2e/                           # E2E 測試 (Playwright 完整流程驗證)
 ```
 
 ---
 
-## 架構設計（Clean Architecture）
+## 架構設計（Clean Architecture ＋ Feature-Sliced）
 
-2x2 與 3x3 模組都採用一致的「三層式」分離架構：
+整體採用嚴格單向依賴的四層式分離架構，並透過 [architecture-boundaries.test.js](tests/unit/architecture-boundaries.test.js) 在 CI 中自動驗證依賴規則：
 
-### 應用層（Application Layer）
-- 職責：整合 UI 元件、事件處理、狀態流程、播放控制
-- **Controller & View 模式**：共用流程抽離至 `BaseSolverPageController` 與 `SolverPageBaseView`，將 UI 更新邏輯與狀態管理職責分離
-- 不直接耦合演算法細節（透過 Domain API 呼叫）
-- 包含 Web Worker 來進行非同步解題（3x3 Worker 於載入後背景預熱建表），不會卡住主畫面
+### 組合根（Composition Root：`src/app/`）
+- 唯一負責將各 Feature 的 `domain`、`infrastructure`、`presentation` 與 Web Worker 注入 `application` 控制器的位置
 
 ### 領域層（Domain Layer）
-- 職責：核心商業邏輯與解題演算法
-- 純運算模組，不依賴 DOM 或繪圖框架，直接輸出結構化 `errorCode` 與標準階段 `id`
-- 可以單獨撰寫單元測試
+- 純運算模組（演算法、驗證器、轉法記號、LBL 階段偵測），**禁止**依賴 `three`、`presentation`、`infrastructure`、`application` 或 `i18n`
+- 直接輸出結構化 `errorCode` 與標準階段 `id`；相機掃描的物理驗證器改由外部注入，消除跨 feature 耦合
+
+### 應用層（Application Layer）
+- 職責：狀態機、播放控制、Undo/Redo 與 URL 分享流程（`BaseSolverPageController` 與各尺寸控制器）
+- 不直接匯入 Three.js View、UI 元件、Web Worker 或相機彈窗，全數透過注入工廠呼叫
 
 ### 基礎設施層（Infrastructure Layer）
-- 職責：3D 繪製、轉動動畫、鏡頭控制與使用者互動（Three.js）
+- 職責：Three.js 3D 繪製與動畫、Web Worker、Web Audio 音效、相機串流管理與 PWA Service Worker
 
-這樣的分層設計讓「修改演算法」和「修改畫面」可以各自獨立進行，大幅降低後續的維護成本。
+### 表現層（Presentation Layer）
+- 職責：DOM 輔助、錯誤翻譯、共用 UI 元件、各頁面 View 與相機掃描彈窗
 
 ---
 
@@ -202,6 +196,7 @@ npm run test:e2e:ui   # 執行 E2E 測試並開啟 Playwright UI
 - **LBL 即時階段偵測測試**（3x3 全部 7 階段、2x2 全部 3 階段、與求解器階段推進一致性、不合法狀態過濾）
 - **相機輪廓偵測與色彩分類測試**（手持遮擋、無貼紙細縫、弱光模糊、跨幀追蹤、非魔方背景過濾與可疑角塊定位）
 - **共用架構與結構化契約測試**（`180°` 轉法反演、2x2 打亂公式解析與套用、結構化 `errorCode` 與 `phase.id` 一致性、`i18n` 英文回退插值與階段短標籤）
+- **架構邊界守護測試**（`architecture-boundaries.test.js`：自動驗證 `core` 不依賴 `features/app`、`domain` 純淨無外層依賴、禁止跨 feature 引用、`application` 不直接依賴 `infrastructure/presentation`）
 
 #### 冒煙測試（Smoke Test）
 - 針對 2x2 與 3x3 的 LBL 與速解，各執行 50 輪隨機打亂測試

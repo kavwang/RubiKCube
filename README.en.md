@@ -80,17 +80,16 @@ The project has been fully upgraded to a modern frontend stack:
 
 ## Project Structure
 
+The codebase follows a **Clean Architecture + Feature-Sliced** four-layer layout (`domain` / `application` / `infrastructure` / `presentation`) with `src/app/` serving as the sole Composition Root (dependency injection wiring):
+
 ```text
 RubiKCube/
-├─ index.html                        # Homepage
-├─ two-by-two.html                   # 2x2 Page
-├─ three-by-three.html               # 3x3 Page
-├─ home-page.js                      # Homepage Entry point
-├─ two-by-two.js                     # 2x2 Entry point
-├─ three-by-three.js                 # 3x3 Entry point
+├─ index.html                        # Homepage entry (-> src/app/home.js)
+├─ two-by-two.html                   # 2x2 entry (-> src/app/two-by-two.js)
+├─ three-by-three.html               # 3x3 entry (-> src/app/three-by-three.js)
 ├─ vite.config.js                    # Vite configuration
-├─ package.json                      # NPM script & dependencies definitions
-├─ playwright.config.js              # Playwright E2E test configuration
+├─ package.json                      # NPM scripts & dependencies
+├─ playwright.config.js              # Playwright E2E configuration
 ├─ LICENSE                           # Apache License 2.0
 │
 ├─ .github/workflows/
@@ -102,58 +101,52 @@ RubiKCube/
 │  └─ sw.js                          # Network-First offline Service Worker
 │
 ├─ src/
-│  ├─ i18n/                          # Multi-language locales (zh-TW / en)
-│  ├─ shared/                        # Shared base controller, UI components, camera scanner, 3D visuals & utilities
-│  │  ├─ application/                #   BaseSolverPageController (playback, Undo/Redo, URL sharing)
-│  │  ├─ camera/                     #   Camera stream, contour detector & color classifier
-│  │  ├─ components/                 #   Panel, ColorPalette, 2D Net, Phase Bar, Keypad & UI controls
-│  │  ├─ infrastructure/             #   BaseCubeView & PBR skins, lighting, move guides & face labels
-│  │  └─ utils/                      #   DOM helpers, structured error translations, move descriptions, PWA & Web Audio FX
-│  ├─ styles/                        # TailwindCSS global styles, studio aura & themes
-│  ├─ two-by-two/                    # 2x2 modules (Clean Architecture)
-│  │  ├─ application/                #   Controller, View, solver Web Worker
-│  │  ├─ domain/                     #   LBL/Optimal solvers, state management
-│  │  └─ infrastructure/             #   Three.js 3D rendering
+│  ├─ app/                           # Composition Root (wires DI, Workers, Views & Validators)
+│  │  ├─ home.js
+│  │  ├─ two-by-two.js
+│  │  └─ three-by-three.js
 │  │
-│  └─ three-by-three/                # 3x3 modules (Clean Architecture)
-│     ├─ application/                #   Controller, View, solver Web Worker
-│     ├─ domain/                     #   LBL solver, state management
-│     │  └─ two-phase/               #   Custom Kociemba solver
-│     │     ├─ cubie-cube.js         #     Cubie representation & moves
-│     │     ├─ coordinates.js        #     Coordinate encoding/decoding
-│     │     ├─ move-tables.js        #     Precomputed move transition tables
-│     │     ├─ pruning-tables.js     #     BFS pruning heuristic tables
-│     │     ├─ solver.js             #     IDA* search main solver loop
-│     │     └─ facelet-parser.js     #     54-facelet map parser
-│     └─ infrastructure/             #   Three.js 3D rendering & animations
+│  ├─ core/                          # Shared foundation (ZERO imports from features/ or app/)
+│  │  ├─ domain/                     #   move-notation.js (pure notation & inversion helpers)
+│  │  ├─ application/                #   BaseSolverPageController (DI-wired)
+│  │  ├─ infrastructure/             #   BaseCubeView, PBR visuals/lighting, sound FX, PWA & motion
+│  │  ├─ presentation/               #   dom-helpers, error translator & 18 shared UI components
+│  │  ├─ i18n/                       #   Multi-language locales (zh-TW / en)
+│  │  └─ styles/                     #   TailwindCSS v4 global styles, studio aura & themes
+│  │
+│  └─ features/                      # Isolated feature slices (ZERO cross-feature imports)
+│     ├─ home/                       #   Home page (3D preview renderer & page bootstrap)
+│     ├─ camera-scanner/             #   Camera scanner (pure domain / stream infra / modal UI)
+│     ├─ two-by-two/                 #   2x2 slice (domain / application / infrastructure / presentation)
+│     └─ three-by-three/             #   3x3 slice (domain w/ validator & Kociemba / app / infra / presentation)
 │
 └─ tests/
-   ├─ unit/                          # Unit tests (Cube Engine, Two-Phase coordinates)
+   ├─ unit/                          # Unit tests (including automated architecture-boundary guard)
    ├─ smoke/                         # Smoke tests (solvability & verification)
    └─ e2e/                           # E2E tests (Playwright UI verification)
 ```
 
 ---
 
-## Architecture Design (Clean Architecture)
+## Architecture Design (Clean Architecture + Feature-Sliced)
 
-Both 2x2 and 3x3 modules adhere to a unified three-tier clean architecture:
+The codebase enforces strict one-way dependencies across four layers, automatically checked in CI by [architecture-boundaries.test.js](tests/unit/architecture-boundaries.test.js):
 
-### Application Layer
-- Role: Coordinates UI components, event handlers, state transitions, and playback control.
-- **Controller & View Pattern**: Shared flows live in `BaseSolverPageController` and `SolverPageBaseView`, cleanly separating UI updates from state management.
-- Decoupled from algorithm details (delegated via Domain APIs).
-- Offloads solver computations to a Web Worker (with background table pre-warming for the 3x3 Kociemba worker) to avoid freezing the main UI thread.
+### Composition Root (`src/app/`)
+- The only place allowed to wire concrete `domain`, `infrastructure`, `presentation`, and Web Worker implementations into `application` controllers.
 
 ### Domain Layer
-- Role: Core business rules, rules of rotation, and solvers.
-- Pure computational models, independent of DOM or rendering frameworks, returning structured `errorCode`s and canonical phase `id`s.
-- Easily covered by unit tests.
+- Pure computational modules (solvers, validators, move notation, LBL stage detectors) with **zero** imports from `three`, `presentation`, `infrastructure`, `application`, or `i18n`.
+- Emits structured `errorCode`s and canonical phase `id`s. Camera physical validation is injected via callback to eliminate cross-feature coupling.
+
+### Application Layer
+- Coordinates state transitions, playback, Undo/Redo, and URL sharing (`BaseSolverPageController` and per-size controllers) strictly via injected factory ports.
 
 ### Infrastructure Layer
-- Role: 3D rendering, animations, cameras, and user drag controls (Three.js).
+- Handles Three.js 3D rendering and animations, Web Workers, Web Audio synthesis, camera streaming, and the PWA Service Worker.
 
-This layout allows algorithms and rendering details to be updated independently, lowering maintenance costs.
+### Presentation Layer
+- Handles DOM helpers, error localization, shared UI components, page views, and the camera scanner modal.
 
 ---
 
@@ -202,6 +195,7 @@ npm run test:e2e:ui   # Run E2E tests with Playwright UI
 - **Real-time LBL stage detection** (all 7 stages for 3x3, all 3 stages for 2x2, monotonic solver-phase consistency, and invalid-state handling).
 - **Camera contour detection & color classification** (handheld grips, stickerless seams, dim/blurry frames, temporal tracking, non-cube rejection, and suspect corner mapping).
 - **Shared architecture & structured contracts** (`180°` move inversion, 2x2 formula parser/evaluator, structured `errorCode`s, canonical `phase.id` outputs, `i18n` fallback interpolation, and phase-id short labels).
+- **Automated architecture boundary guard** (`architecture-boundaries.test.js`: enforces zero `core -> features/app` imports, pure `domain` layers, zero cross-feature imports, and zero `application -> infrastructure/presentation` imports).
 
 #### Smoke Tests
 - Runs 50 random scrambles through both LBL and Kociemba solvers (for 3x3) and LBL/Optimal solvers (for 2x2).

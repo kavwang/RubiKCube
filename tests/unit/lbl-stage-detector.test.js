@@ -1,20 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createCubeEngine } from "../../src/three-by-three/domain/three-by-three-cube-engine.js";
-import { detectLblStage3x3 } from "../../src/three-by-three/domain/three-by-three-lbl-stage.js";
-import { solveLblPlan } from "../../src/three-by-three/domain/three-by-three-lbl-solver.js";
+import { createCubeEngine } from "../../src/features/three-by-three/domain/three-by-three-cube-engine.js";
+import { detectLblStage3x3 } from "../../src/features/three-by-three/domain/three-by-three-lbl-stage.js";
+import { solveLblPlan } from "../../src/features/three-by-three/domain/three-by-three-lbl-solver.js";
 import {
   LAST_LAYER_CORNER_ORIENT_A,
   LAST_LAYER_CORNER_T_PERM,
   LAST_LAYER_EDGE_ORIENT,
   LAST_LAYER_EDGE_PLL
-} from "../../src/three-by-three/domain/three-by-three-constants.js";
+} from "../../src/features/three-by-three/domain/three-by-three-constants.js";
 
-import { makeSolvedStickerState } from "../../src/two-by-two/domain/two-by-two-cube-state.js";
-import { applyMoveCOMulti, applyMoveCPMulti } from "../../src/two-by-two/domain/two-by-two-moves.js";
-import { detectLblStage2x2 } from "../../src/two-by-two/domain/two-by-two-lbl-stage.js";
-import { solveLbl2x2 } from "../../src/two-by-two/domain/two-by-two-lbl-solver.js";
+import { makeSolvedStickerState } from "../../src/features/two-by-two/domain/two-by-two-cube-state.js";
+import { applyMoveCOMulti, applyMoveCPMulti } from "../../src/features/two-by-two/domain/two-by-two-moves.js";
+import { detectLblStage2x2 } from "../../src/features/two-by-two/domain/two-by-two-lbl-stage.js";
+import { solveLbl2x2 } from "../../src/features/two-by-two/domain/two-by-two-lbl-solver.js";
 
 function apply2x2Tokens(cpStart, coStart, tokens) {
   const faceMap = { U: 0, R: 1, F: 2, D: 3, L: 4, B: 5 };

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CubieCube, MOVE_CUBES, MOVE_NAMES } from "../../src/three-by-three/domain/two-phase/cubie-cube.js";
+import { CubieCube, MOVE_CUBES, MOVE_NAMES } from "../../src/features/three-by-three/domain/two-phase/cubie-cube.js";
 
 test("CubieCube: solved cube is identity", () => {
   const cube = new CubieCube();

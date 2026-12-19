@@ -4,15 +4,15 @@ import { registerHooks } from "node:module";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { invertMoveToken, isDoubleTurn, moveToText } from "../../src/shared/utils/move-description.js";
-import { applyMoveTokens2x2, moveTokenToId, parseMoves2x2 } from "../../src/two-by-two/domain/two-by-two-moves.js";
-import { decodeCubeFromStickers, makeSolvedStickerState } from "../../src/two-by-two/domain/two-by-two-cube-state.js";
-import { solveLbl2x2 } from "../../src/two-by-two/domain/two-by-two-lbl-solver.js";
-import { solveFastest2x2 } from "../../src/two-by-two/domain/two-by-two-fastest-solver.js";
-import { createCubeEngine } from "../../src/three-by-three/domain/three-by-three-cube-engine.js";
-import { solveLblPlan } from "../../src/three-by-three/domain/three-by-three-lbl-solver.js";
-import { solveFastestPlan } from "../../src/three-by-three/domain/three-by-three-fastest-solver.js";
-import { CubieCube, verifyCubieCube } from "../../src/three-by-three/domain/two-phase/cubie-cube.js";
+import { invertMoveToken, isDoubleTurn, moveToText } from "../../src/core/domain/move-notation.js";
+import { applyMoveTokens2x2, moveTokenToId, parseMoves2x2 } from "../../src/features/two-by-two/domain/two-by-two-moves.js";
+import { decodeCubeFromStickers, makeSolvedStickerState } from "../../src/features/two-by-two/domain/two-by-two-cube-state.js";
+import { solveLbl2x2 } from "../../src/features/two-by-two/domain/two-by-two-lbl-solver.js";
+import { solveFastest2x2 } from "../../src/features/two-by-two/domain/two-by-two-fastest-solver.js";
+import { createCubeEngine } from "../../src/features/three-by-three/domain/three-by-three-cube-engine.js";
+import { solveLblPlan } from "../../src/features/three-by-three/domain/three-by-three-lbl-solver.js";
+import { solveFastestPlan } from "../../src/features/three-by-three/domain/three-by-three-fastest-solver.js";
+import { CubieCube, verifyCubieCube } from "../../src/features/three-by-three/domain/two-phase/cubie-cube.js";
 
 test("move-description helpers: invertMoveToken and isDoubleTurn", () => {
   assert.equal(invertMoveToken("U"), "U'");
@@ -107,8 +107,8 @@ test("i18n English fallback interpolates variables and getShortPhaseLabel uses p
     }
   });
 
-  const { i18n } = await import("../../src/i18n/i18n.js");
-  const { getShortPhaseLabel } = await import("../../src/shared/components/PhaseProgressBar.js");
+  const { i18n } = await import("../../src/core/i18n/i18n.js");
+  const { getShortPhaseLabel } = await import("../../src/core/presentation/components/PhaseProgressBar.js");
 
   const prevLocale = i18n.locale;
   const origStatus = i18n.locales["zh-TW"].status;

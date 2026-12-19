@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createCubeEngine } from "../../src/three-by-three/domain/three-by-three-cube-engine.js";
+import { createCubeEngine } from "../../src/features/three-by-three/domain/three-by-three-cube-engine.js";
 
 function inverseMove(token) {
   if (token.endsWith("2")) return token;

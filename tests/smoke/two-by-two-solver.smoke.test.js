@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SolverService } from "../../src/two-by-two/domain/two-by-two-solver-service.js";
-import { applyMoveCOMulti, applyMoveCPMulti, encodeOri, encodePerm } from "../../src/two-by-two/domain/two-by-two-moves.js";
+import { SolverService } from "../../src/features/two-by-two/domain/two-by-two-solver-service.js";
+import { applyMoveCOMulti, applyMoveCPMulti, encodeOri, encodePerm } from "../../src/features/two-by-two/domain/two-by-two-moves.js";
 
 test("2x2 LBL solver smoke test: random scrambles should be solvable", () => {
   const solver = new SolverService();

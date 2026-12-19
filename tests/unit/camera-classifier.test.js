@@ -13,9 +13,10 @@ import {
   isSameFaceAsPrevious,
   sampleGridFromImageData,
   validateScannedCube
-} from "../../src/shared/camera/CubeColorClassifier.js";
-import { decodeCubeFromStickers, makeSolvedStickerState } from "../../src/two-by-two/domain/two-by-two-cube-state.js";
-import { createCubeEngine } from "../../src/three-by-three/domain/three-by-three-cube-engine.js";
+} from "../../src/features/camera-scanner/domain/CubeColorClassifier.js";
+import { decodeCubeFromStickers, makeSolvedStickerState } from "../../src/features/two-by-two/domain/two-by-two-cube-state.js";
+import { createCubeEngine } from "../../src/features/three-by-three/domain/three-by-three-cube-engine.js";
+import { validate3x3StickerState } from "../../src/features/three-by-three/domain/three-by-three-validator.js";
 
 test("classifyRgb distinguishes canonical cube colors including white/yellow and red/orange", () => {
   assert.equal(classifyRgb([240, 240, 240]), "U"); // White
@@ -164,7 +165,7 @@ test("check3x3CenterMatch detects wrong face center before auto-capture", () => 
 
 test("validateScannedCube checks completeness, color counts, and physical solvability", () => {
   // Incomplete scan (< 6 faces)
-  const incomplete = validateScannedCube(2, { F: ["F", "F", "F", "F"] });
+  const incomplete = validateScannedCube(2, { F: ["F", "F", "F", "F"] }, decodeCubeFromStickers);
   assert.equal(incomplete.ok, false);
   assert.equal(incomplete.code, "INCOMPLETE");
 
@@ -177,7 +178,7 @@ test("validateScannedCube checks completeness, color counts, and physical solvab
     L: ["L", "L", "L", "L"],
     B: ["B", "B", "B", "B"]
   };
-  assert.equal(validateScannedCube(2, valid2x2).ok, true);
+  assert.equal(validateScannedCube(2, valid2x2, decodeCubeFromStickers).ok, true);
 
   // Invalid 2x2: all green (bad counts)
   const allGreen2x2 = {
@@ -188,14 +189,14 @@ test("validateScannedCube checks completeness, color counts, and physical solvab
     L: ["F", "F", "F", "F"],
     B: ["F", "F", "F", "F"]
   };
-  assert.equal(validateScannedCube(2, allGreen2x2).ok, false);
+  assert.equal(validateScannedCube(2, allGreen2x2, decodeCubeFromStickers).ok, false);
 
   // Invalid 2x2: single twisted corner (URF twisted CW: U->R, R->F, F->U)
   const twisted2x2 = structuredClone(valid2x2);
   twisted2x2.U[3] = "R";
   twisted2x2.R[0] = "F";
   twisted2x2.F[1] = "U";
-  const twistRes = validateScannedCube(2, twisted2x2);
+  const twistRes = validateScannedCube(2, twisted2x2, decodeCubeFromStickers);
   assert.equal(twistRes.ok, false);
 
   // Valid solved 3x3
@@ -207,13 +208,13 @@ test("validateScannedCube checks completeness, color counts, and physical solvab
     L: Array(9).fill("L"),
     B: Array(9).fill("B")
   };
-  assert.equal(validateScannedCube(3, valid3x3).ok, true);
+  assert.equal(validateScannedCube(3, valid3x3, validate3x3StickerState).ok, true);
 
   // Invalid 3x3: single flipped edge (UF edge swapped: U7=F, F1=U)
   const flippedEdge3x3 = structuredClone(valid3x3);
   flippedEdge3x3.U[7] = "F";
   flippedEdge3x3.F[1] = "U";
-  const flipRes = validateScannedCube(3, flippedEdge3x3);
+  const flipRes = validateScannedCube(3, flippedEdge3x3, validate3x3StickerState);
   assert.equal(flipRes.ok, false);
 });
 

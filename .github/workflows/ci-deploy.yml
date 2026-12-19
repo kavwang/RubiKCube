@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/ci-deploy.yml'
       - 'src/**'
+      - 'public/**'
       - 'tests/**'
       - '*.html'
       - '*.css'
@@ -17,6 +18,7 @@ on:
     paths:
       - '.github/workflows/ci-deploy.yml'
       - 'src/**'
+      - 'public/**'
       - 'tests/**'
       - '*.html'
       - '*.css'

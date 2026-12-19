@@ -4,6 +4,26 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Environment & secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.secret*
+
+# Local AI / tooling / temp artifacts
+.claude/
+.gemini/
+.cursor/
+.playwright/
+.cache/
+tmp/
+*.tmp
+*.local
+*.log
+
 # Node
 node_modules/
 npm-debug.log*
