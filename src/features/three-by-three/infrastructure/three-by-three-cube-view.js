@@ -313,11 +313,11 @@ export class ThreeByThreeCubeView extends BaseCubeView {
     this.applyPivotImmediate(this.root, layer, spec.axis, spec.angle, this.snapCubies);
   }
 
-  async animateMove(move, durationMs) {
+  async animateMove(move, durationMs, options) {
     this.stopTransientEffects();
     const spec = this.moveSpec(move);
     const layer = this.layerCubies(spec.axis, spec.layer);
-    await this.animatePivot(this.root, layer, spec.axis, spec.angle, durationMs, this.snapCubies);
+    await this.animatePivot(this.root, layer, spec.axis, spec.angle, durationMs, this.snapCubies, options);
   }
 
   snap(v) {

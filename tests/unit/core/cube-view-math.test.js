@@ -4,6 +4,7 @@ import * as THREE from "three";
 
 import {
   clampAnimationProgress,
+  easePivotProgress,
   normalToWorldFace,
   snapQuaternionToRightAngles
 } from "../../../src/core/infrastructure/base-cube-view.js";
@@ -49,4 +50,17 @@ test("root-local sticker normal mapping is invariant to root celebration/recoil 
     const face = normalToWorldFace(new THREE.Vector3(0, 0, 1).applyQuaternion(localQuat));
     assert.equal(face, "R", `Expected root-local face R when root.rotation.y=${ry}`);
   }
+});
+
+test("easePivotProgress uses single beat for 90° and two-beat 90°+detent+90° curve for 180°", () => {
+  assert.equal(easePivotProgress(0, false), 0);
+  assert.equal(easePivotProgress(1, false), 1);
+
+  assert.equal(easePivotProgress(0, true), 0);
+  assert.equal(easePivotProgress(0.44, true), 0.5);
+  const detentMid = easePivotProgress(0.49, true);
+  assert.ok(detentMid >= 0.5 && detentMid <= 0.52, `Expected subtle detent near 0.5, got ${detentMid}`);
+  assert.equal(easePivotProgress(1, true), 1);
+  assert.equal(easePivotProgress(-0.5, true), 0);
+  assert.equal(easePivotProgress(1.5, true), 1);
 });

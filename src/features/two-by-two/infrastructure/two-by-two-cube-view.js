@@ -326,10 +326,10 @@ export class CubeView extends BaseCubeView {
     this.applyPivotImmediate(this.cubeRoot, layer, axis, targetAngle, this._snapLayer);
   }
 
-  async animateMove(moveId, durationMs) {
+  async animateMove(moveId, durationMs, options) {
     this.stopTransientEffects();
     const { axis, targetAngle, layer } = this._getMoveSpec(moveId);
-    await this.animatePivot(this.cubeRoot, layer, axis, targetAngle, durationMs, this._snapLayer);
+    await this.animatePivot(this.cubeRoot, layer, axis, targetAngle, durationMs, this._snapLayer, options);
   }
 
   snapLayerCoord(v) {

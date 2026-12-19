@@ -12,6 +12,7 @@ import {
   updateMoveGuideFrame
 } from "./cube-visuals.js";
 import { prefersReducedMotion } from "./motion-helpers.js";
+import soundFX from "./sound-fx.js";
 
 const TAP_MAX_DISTANCE_MOUSE_PX = 8;
 const TAP_MAX_DISTANCE_TOUCH_PX = 14;
@@ -38,6 +39,32 @@ export function snapCardinalNormal(vec) {
 export function clampAnimationProgress(now, start, durationMs) {
   if (durationMs <= 0) return 1;
   return Math.max(0, Math.min(1, (now - start) / durationMs));
+}
+
+/**
+ * Eases pivot rotation progress [0, 1].
+ * Half-turns (180°) use a clear two-beat 90° + tactile detent + 90° curve
+ * so double moves are unmistakable instead of flashing past as a single turn.
+ */
+export function easePivotProgress(p, isHalfTurn = false) {
+  const clamped = Math.max(0, Math.min(1, p));
+  if (clamped === 0) return 0;
+  if (clamped === 1) return 1;
+  if (!isHalfTurn) {
+    const t = clamped - 1;
+    return 1 + 2.55 * Math.pow(t, 3) + 1.55 * Math.pow(t, 2);
+  }
+  if (clamped < 0.44) {
+    const u = clamped / 0.44;
+    return 0.5 * (1 - Math.pow(1 - u, 3));
+  }
+  if (clamped < 0.54) {
+    const u = (clamped - 0.44) / 0.10;
+    return 0.5 + 0.014 * Math.sin(u * Math.PI);
+  }
+  const u = (clamped - 0.54) / 0.46;
+  const t = u - 1;
+  return 0.5 + 0.5 * (1 + 2.15 * Math.pow(t, 3) + 1.15 * Math.pow(t, 2));
 }
 
 export function snapQuaternionToRightAngles(quaternion) {
@@ -785,7 +812,7 @@ export class BaseCubeView {
         flashMesh.rotation.x = -Math.PI / 2;
         flashMesh.position.y = coord;
       }
-      onTickSound?.();
+      onTickSound?.(moves[idx]);
       return spec;
     };
 
@@ -1134,13 +1161,18 @@ export class BaseCubeView {
     this.render();
   }
 
-  async animatePivot(parentGroup, layerMeshes, axis, targetAngle, durationMs, snapFn) {
+  async animatePivot(parentGroup, layerMeshes, axis, targetAngle, durationMs, snapFn, options = {}) {
     this._stopCelebration();
     this._stopWaveRipple();
     this.flushScrambleCascade();
 
+    const isHalfTurn = Math.abs(targetAngle) > Math.PI * 0.75;
+
     if (prefersReducedMotion() || durationMs <= 0) {
       this.applyPivotImmediate(parentGroup, layerMeshes, axis, targetAngle, snapFn);
+      if (isHalfTurn && typeof options.onMidBeat === "function") {
+        setTimeout(() => options.onMidBeat(), 150);
+      }
       return;
     }
 
@@ -1149,11 +1181,11 @@ export class BaseCubeView {
     parentGroup.add(pivot);
     layerMeshes.forEach((m) => pivot.attach(m));
 
-    // Transient neon slice flash ring
+    // Transient neon slice flash ring (warm amber for 180° double turns, cyan for 90°)
     const sliceCoord = basePositions.length ? basePositions[0][axis] : 0;
     const flashGeo = new THREE.TorusGeometry(this._guideRadius * 0.9, 0.028, 8, 48);
     const flashMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
+      color: isHalfTurn ? 0xf59e0b : 0x38bdf8,
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -1170,19 +1202,21 @@ export class BaseCubeView {
     }
     this.scene.add(flashRing);
 
-    const overshootC1 = 1.55;
-    const overshootC3 = overshootC1 + 1;
     const perpAxes = axis === "x" ? ["y", "z"] : axis === "y" ? ["x", "z"] : ["x", "y"];
     const torqueSign = -Math.sign(targetAngle || 1);
 
     await new Promise((resolve) => {
       let start = null;
+      let midBeatFired = false;
       const tick = (now) => {
         if (start === null) start = now;
         const p = clampAnimationProgress(now, start, durationMs);
-        // Energetic magnetic overshoot spring curve
-        const t = p - 1;
-        const eased = 1 + overshootC3 * Math.pow(t, 3) + overshootC1 * Math.pow(t, 2);
+        if (isHalfTurn && !midBeatFired && p >= 0.54) {
+          midBeatFired = true;
+          options.onMidBeat?.();
+        }
+        // Energetic magnetic overshoot curve (two-beat detent for 180° double turns)
+        const eased = easePivotProgress(p, isHalfTurn);
         pivot.rotation[axis] = targetAngle * eased;
 
         // Radial breathing lift (cubies separate slightly mid-turn and snap shut magnetically)
@@ -1200,9 +1234,10 @@ export class BaseCubeView {
         parentGroup.rotation[axis] = torqueSign * 0.055 * Math.sin(p * Math.PI * 1.35) * (1 - p);
         parentGroup.rotation[perpAxes[0]] = 0.022 * envelope;
 
-        // Neon slice ring flash
-        flashMat.opacity = 0.72 * envelope;
-        const fScale = 0.96 + 0.09 * envelope;
+        // Neon slice ring flash (double-pulse for 180° turns)
+        const flashEnvelope = isHalfTurn ? Math.abs(Math.sin(p * Math.PI * 2)) : envelope;
+        flashMat.opacity = (isHalfTurn ? 0.82 : 0.72) * flashEnvelope;
+        const fScale = 0.96 + 0.09 * flashEnvelope;
         flashRing.scale.set(fScale, fScale, 1);
 
         this.render();
@@ -1235,6 +1270,7 @@ export class BaseCubeView {
 
   render() {
     this.renderer.render(this.scene, this.camera);
+    soundFX.setListenerFromCamera(this.camera);
     this._updateFps();
   }
 

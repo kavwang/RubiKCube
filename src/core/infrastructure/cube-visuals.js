@@ -226,13 +226,56 @@ export function getSoftGlowTexture() {
   return tex;
 }
 
+function createDoubleTurnBadgeSprite() {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    // High-contrast dark outer ring so the amber badge pops in both light and dark themes
+    ctx.beginPath();
+    ctx.arc(64, 64, 58, 0, Math.PI * 2);
+    ctx.fillStyle = '#1e1b18';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(64, 64, 51, 0, Math.PI * 2);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#fef3c7';
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 54px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('×2', 64, 67);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    opacity: 0.98,
+    depthTest: false
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(0.9, 0.9, 0.9);
+  sprite.renderOrder = 10;
+  sprite.visible = false;
+  return sprite;
+}
+
 /** Creates reusable animated 3D curved move-direction arrow + energy comet + layer halo guide (supports 90° and 180° turns). */
 export function createMoveGuideOverlay(radius = 2.05) {
   const root = new THREE.Group();
   root.visible = false;
 
   const arcLen90 = Math.PI * 0.65;
-  const arcLen180 = Math.PI * 1.12;
+  const arcLen180 = Math.PI * 1.28;
 
   const guideMat = new THREE.MeshBasicMaterial({
     color: 0x38bdf8,
@@ -285,14 +328,23 @@ export function createMoveGuideOverlay(radius = 2.05) {
   arcMesh90.rotation.z = -arcLen90 / 2;
   arcGroup.add(arcMesh90);
 
-  // Extended directional arc (180° half-turn)
+  // Extended directional arc (180° half-turn) — bold twin-track amber arrow
   const arcMesh180 = new THREE.Mesh(
-    new THREE.TorusGeometry(radius, 0.046, 12, 48, arcLen180),
+    new THREE.TorusGeometry(radius, 0.068, 12, 48, arcLen180),
     guideMat
   );
   arcMesh180.rotation.z = -arcLen180 / 2;
   arcMesh180.visible = false;
   arcGroup.add(arcMesh180);
+
+  const arcLen180Outer = arcLen180 * 0.94;
+  const arcMesh180Outer = new THREE.Mesh(
+    new THREE.TorusGeometry(radius + 0.16, 0.032, 10, 48, arcLen180Outer),
+    guideMat
+  );
+  arcMesh180Outer.rotation.z = -arcLen180Outer / 2;
+  arcMesh180Outer.visible = false;
+  arcGroup.add(arcMesh180Outer);
 
   // Primary cone arrowhead
   const coneMesh = new THREE.Mesh(
@@ -322,11 +374,24 @@ export function createMoveGuideOverlay(radius = 2.05) {
   cometSprite.scale.set(0.42, 0.42, 0.42);
   arcGroup.add(cometSprite);
 
+  // Secondary chasing comet sprite for 180° double-track arrow
+  const cometSprite2 = new THREE.Sprite(cometMat);
+  cometSprite2.scale.set(0.38, 0.38, 0.38);
+  cometSprite2.visible = false;
+  arcGroup.add(cometSprite2);
+
+  // Floating amber ×2 badge shown for 180° half-turns
+  const doubleBadgeSprite = createDoubleTurnBadgeSprite();
+  if (doubleBadgeSprite) {
+    arcGroup.add(doubleBadgeSprite);
+  }
+
   root.userData = {
     arcLen90,
     arcLen180,
     arcMesh90,
     arcMesh180,
+    arcMesh180Outer,
     arcGroup,
     sliceRing,
     outerRing,
@@ -337,7 +402,10 @@ export function createMoveGuideOverlay(radius = 2.05) {
     coneMesh,
     midConeMesh,
     cometSprite,
+    cometSprite2,
     cometMat,
+    doubleBadgeSprite,
+    isHalfTurn: false,
     sign: 1,
     activeArcLen: arcLen90
   };
@@ -346,11 +414,51 @@ export function createMoveGuideOverlay(radius = 2.05) {
 
 export function positionMoveGuide(guideGroup, { axis, layerCoord, angle }) {
   const ud = guideGroup.userData;
-  const { arcLen90, arcLen180, arcMesh90, arcMesh180, arcGroup, radius, coneMesh, midConeMesh } = ud;
+  const {
+    arcLen90,
+    arcLen180,
+    arcMesh90,
+    arcMesh180,
+    arcMesh180Outer,
+    arcGroup,
+    radius,
+    coneMesh,
+    midConeMesh,
+    guideMat,
+    ringMat,
+    outerRingMat,
+    cometSprite2,
+    cometMat,
+    doubleBadgeSprite
+  } = ud;
   const isHalfTurn = Math.abs(angle) > Math.PI * 0.75;
   const arcLen = isHalfTurn ? arcLen180 : arcLen90;
+  ud.isHalfTurn = isHalfTurn;
   arcMesh90.visible = !isHalfTurn;
   arcMesh180.visible = isHalfTurn;
+  if (arcMesh180Outer) arcMesh180Outer.visible = isHalfTurn;
+  if (cometSprite2) cometSprite2.visible = isHalfTurn;
+  coneMesh.scale.setScalar(isHalfTurn ? 1.35 : 1.0);
+  midConeMesh.scale.setScalar(isHalfTurn ? 1.35 : 1.0);
+
+  if (isHalfTurn) {
+    guideMat.color.setHex(0xf59e0b);
+    ringMat.color.setHex(0xf59e0b);
+    outerRingMat.color.setHex(0xfcd34d);
+    cometMat.color.setHex(0xfef3c7);
+    if (doubleBadgeSprite) {
+      doubleBadgeSprite.position.set(radius + 0.58, 0, 0);
+      doubleBadgeSprite.visible = true;
+    }
+  } else {
+    guideMat.color.setHex(0x38bdf8);
+    ringMat.color.setHex(0x38bdf8);
+    outerRingMat.color.setHex(0x7dd3fc);
+    cometMat.color.setHex(0xe0f2fe);
+    if (doubleBadgeSprite) {
+      doubleBadgeSprite.visible = false;
+    }
+  }
 
   const sign = angle >= 0 ? 1 : -1;
   ud.sign = sign;
@@ -391,18 +499,32 @@ export function positionMoveGuide(guideGroup, { axis, layerCoord, angle }) {
 export function updateMoveGuideFrame(guideGroup, elapsedSec = 0) {
   const ud = guideGroup?.userData;
   if (!ud || !ud.arcGroup) return;
-  const { arcGroup, sliceRing, outerRing, ringMat, outerRingMat, radius, cometSprite, cometMat, sign, activeArcLen } = ud;
+  const {
+    arcGroup,
+    sliceRing,
+    outerRing,
+    ringMat,
+    outerRingMat,
+    radius,
+    cometSprite,
+    cometSprite2,
+    cometMat,
+    doubleBadgeSprite,
+    isHalfTurn,
+    sign,
+    activeArcLen
+  } = ud;
 
   // Gentle forward nudge showing direction
   const pulse = 0.5 + 0.5 * Math.sin(elapsedSec * 4.5);
-  arcGroup.rotation.z = Math.sin(elapsedSec * 5.0) * 0.065 * sign;
+  arcGroup.rotation.z = Math.sin(elapsedSec * 5.0) * (isHalfTurn ? 0.085 : 0.065) * sign;
 
-  // Breathing halo rings
-  const ringScale = 1 + 0.035 * Math.sin(elapsedSec * 3.8);
+  // Breathing halo rings (extra luminous for 180° turns)
+  const ringScale = 1 + (isHalfTurn ? 0.05 : 0.035) * Math.sin(elapsedSec * 3.8);
   sliceRing.scale.set(ringScale, ringScale, 1);
-  outerRing.scale.set(1 + 0.055 * pulse, 1 + 0.055 * pulse, 1);
-  ringMat.opacity = 0.22 + 0.18 * pulse;
-  outerRingMat.opacity = 0.12 + 0.2 * (1 - pulse);
+  outerRing.scale.set(1 + (isHalfTurn ? 0.08 : 0.055) * pulse, 1 + (isHalfTurn ? 0.08 : 0.055) * pulse, 1);
+  ringMat.opacity = isHalfTurn ? 0.42 + 0.28 * pulse : 0.22 + 0.18 * pulse;
+  outerRingMat.opacity = isHalfTurn ? 0.25 + 0.25 * (1 - pulse) : 0.12 + 0.2 * (1 - pulse);
 
   // Orbiting energy comet sweeping from tail to tip
   const t = (elapsedSec * 1.35) % 1;
@@ -410,8 +532,24 @@ export function updateMoveGuideFrame(guideGroup, elapsedSec = 0) {
   cometSprite.position.set(radius * Math.cos(cometTheta), radius * Math.sin(cometTheta), 0);
   const fade = Math.sin(t * Math.PI);
   cometMat.opacity = 0.25 + 0.75 * fade;
-  const cSize = 0.34 + 0.18 * fade;
+  const cSize = (isHalfTurn ? 0.44 : 0.34) + 0.18 * fade;
   cometSprite.scale.set(cSize, cSize, cSize);
+
+  if (cometSprite2?.visible) {
+    const t2 = (t + 0.5) % 1;
+    const outerLen = activeArcLen * 0.94;
+    const theta2 = sign * (-outerLen / 2 + t2 * outerLen);
+    const outerR = radius + 0.16;
+    cometSprite2.position.set(outerR * Math.cos(theta2), outerR * Math.sin(theta2), 0);
+    const fade2 = Math.sin(t2 * Math.PI);
+    const cSize2 = 0.36 + 0.16 * fade2;
+    cometSprite2.scale.set(cSize2, cSize2, cSize2);
+  }
+
+  if (doubleBadgeSprite?.visible) {
+    const bScale = 0.86 + 0.1 * pulse;
+    doubleBadgeSprite.scale.set(bScale, bScale, bScale);
+  }
 }
 
 const FACE_LABEL_DEFS = [

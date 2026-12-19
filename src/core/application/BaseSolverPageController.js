@@ -98,8 +98,8 @@ export class BaseSolverPageController {
     });
 
     bindPlaybackShortcuts(this.doc, {
-      onPrev: () => this.playPrevStep(),
-      onNext: () => this.playOneStep(),
+      onPrev: () => { if (this.playing) this.stopAuto(); this.playPrevStep(); },
+      onNext: () => { if (this.playing) this.stopAuto(); this.playOneStep(); },
       onAutoToggle: () => this.toggleAutoPlay(),
       isSolveMode: () => this.currentMode === "solve" && this.solutionMoves.length > 0
     });
@@ -235,8 +235,11 @@ export class BaseSolverPageController {
   }
 
   getMoveDurationMs(moveToken, baseMs = 270) {
-    const duration = isDoubleTurn(moveToken) ? Math.round(baseMs * 1.25) : baseMs;
-    return Math.max(85, Math.round(duration / this.playbackSpeed));
+    if (isDoubleTurn(moveToken)) {
+      const duration = Math.round(baseMs * 1.95);
+      return Math.max(150, Math.round(duration / this.playbackSpeed));
+    }
+    return Math.max(85, Math.round(baseMs / this.playbackSpeed));
   }
 
   getAutoPlayPauseMs() {
@@ -455,7 +458,7 @@ export class BaseSolverPageController {
     this.animationBusy = true;
     this.updateControlsState();
 
-    soundFX.playTurn();
+    soundFX.playTurn(moveToken);
     await this.view.animateMove(moveToken, 170);
 
     this.cubeSource = "manual";
@@ -622,7 +625,7 @@ export class BaseSolverPageController {
     this.clearSolutionView();
     this.updateLblStageHud();
     if (!options.silentSound && this.scrambleMoves.length > 0 && this.view.runScrambleCascade) {
-      this.view.runScrambleCascade(this.scrambleMoves, new Map(this.stickerState), () => soundFX.playCascadeTick());
+      this.view.runScrambleCascade(this.scrambleMoves, new Map(this.stickerState), (move) => soundFX.playCascadeTick(move));
     } else if (!options.silentSound) {
       soundFX.playTurn();
     }
@@ -774,9 +777,17 @@ export class BaseSolverPageController {
     this.currentStep -= 1;
     const move = this.solutionMoves[this.currentStep];
     const inverseMove = invertMoveToken(move);
+    const durationMs = this.getMoveDurationMs(inverseMove);
 
-    soundFX.playTurn();
-    await this.view.animateMove(inverseMove, this.getMoveDurationMs(inverseMove));
+    if (isDoubleTurn(inverseMove)) {
+      soundFX.playTurnBeat(inverseMove, 1);
+      await this.view.animateMove(inverseMove, durationMs, {
+        onMidBeat: () => soundFX.playTurnBeat(inverseMove, 2)
+      });
+    } else {
+      soundFX.playTurn(inverseMove);
+      await this.view.animateMove(inverseMove, durationMs);
+    }
     this.stickerState = this.view.getCurrentStickerState();
     this.pageView.updateCubeNet(this.stickerState);
     this.pageView.updateCurrentStep(this.currentStep);
@@ -844,8 +855,16 @@ export class BaseSolverPageController {
     this.updateControlsState();
 
     const move = this.solutionMoves[this.currentStep];
-    soundFX.playTurn();
-    await this.view.animateMove(move, this.getMoveDurationMs(move));
+    const durationMs = this.getMoveDurationMs(move);
+    if (isDoubleTurn(move)) {
+      soundFX.playTurnBeat(move, 1);
+      await this.view.animateMove(move, durationMs, {
+        onMidBeat: () => soundFX.playTurnBeat(move, 2)
+      });
+    } else {
+      soundFX.playTurn(move);
+      await this.view.animateMove(move, durationMs);
+    }
     this.currentStep += 1;
     this.stickerState = this.view.getCurrentStickerState();
     this.pageView.updateCubeNet(this.stickerState);

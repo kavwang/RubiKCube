@@ -13,7 +13,7 @@ import { PhaseProgressBar, getShortPhaseLabel } from './PhaseProgressBar.js';
 import { LblStageHud } from './LblStageHud.js';
 import { SkinSelector, getSavedSkin } from './SkinSelector.js';
 import { byId, createElement } from '../dom-helpers.js';
-import { describeMove } from '../../domain/move-notation.js';
+import { describeMove, isDoubleTurn } from '../../domain/move-notation.js';
 import i18n from '../../i18n/i18n.js';
 
 export class SolverPageBaseView {
@@ -32,6 +32,7 @@ export class SolverPageBaseView {
     this.setupUI();
     i18n.onLanguageChange(() => {
       this.updateMobileSolveHud();
+      this.updateDoubleTurnBanner();
       this.updateFaceLabelsButton();
     });
   }
@@ -297,12 +298,16 @@ export class SolverPageBaseView {
     this.mobileMoveCode = createElement('span', {
       className: 'text-sm font-extrabold font-mono text-accent-blue shrink-0'
     }, ['-']);
+    this.mobileDoubleBadge = createElement('span', {
+      className: 'hidden px-1 py-0.5 rounded text-[9.5px] font-extrabold font-mono bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0'
+    }, ['×2']);
     this.mobileMoveDesc = createElement('span', {
       className: 'text-xs text-text-secondary truncate font-medium'
     }, [i18n.t('status.solveReady')]);
     hudLeft.appendChild(this.mobilePhaseBadge);
     hudLeft.appendChild(this.mobileStepBadge);
     hudLeft.appendChild(this.mobileMoveCode);
+    hudLeft.appendChild(this.mobileDoubleBadge);
     hudLeft.appendChild(this.mobileMoveDesc);
 
     this.mobileSpeedBtn = createElement('button', {
@@ -447,6 +452,27 @@ export class SolverPageBaseView {
       onAutoToggle: () => this.callbacks.onAutoPlayToggle?.(),
       onSpeedToggle: () => this.callbacks.onSpeedToggle?.()
     });
+
+    this.doubleTurnBannerToken = createElement('span', {
+      className: 'font-mono font-extrabold text-sm'
+    }, ['']);
+    this.doubleTurnBannerText = createElement('span', {
+      className: 'text-xs font-bold tracking-wide'
+    }, [i18n.t('common.doubleTurnBanner')]);
+    this.doubleTurnBanner = createElement('div', {
+      id: 'doubleTurnBanner',
+      role: 'status',
+      'aria-live': 'polite',
+      className: 'hidden absolute left-1/2 -translate-x-1/2 top-14 md:top-auto md:bottom-[84px] z-30 pointer-events-none select-none items-center gap-2 px-3.5 py-1.5 rounded-full border border-amber-300/70 bg-amber-500/95 text-white shadow-lg shadow-amber-500/35 backdrop-blur-md whitespace-nowrap'
+    }, [
+      createElement('span', { 'aria-hidden': 'true', className: 'text-sm leading-none' }, ['↻↻']),
+      this.doubleTurnBannerToken,
+      this.doubleTurnBannerText,
+      createElement('span', {
+        className: 'bg-white/20 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold font-mono leading-none'
+      }, ['×2'])
+    ]);
+    viewerSection.appendChild(this.doubleTurnBanner);
   }
 
   setFaceLabelsVisible(visible) {
@@ -545,6 +571,7 @@ export class SolverPageBaseView {
       this.floatingCard.show(hasSolution);
     }
     this.syncFooterVisibility();
+    this.updateDoubleTurnBanner();
   }
 
   setPanelCollapsed(collapsed) {
@@ -654,6 +681,7 @@ export class SolverPageBaseView {
       this.mobileStepBadge.textContent = '0/0';
       this.mobileMoveCode.textContent = '-';
       this.mobileMoveCode.className = 'text-sm font-extrabold font-mono text-accent-blue shrink-0';
+      this.mobileDoubleBadge?.classList.add('hidden');
       this.mobileMoveDesc.textContent = i18n.t('status.solveReady');
       this.mobileProgressFill.style.width = '0%';
       return;
@@ -679,13 +707,40 @@ export class SolverPageBaseView {
       const spaceIdx = desc.indexOf(' ');
       const token = spaceIdx !== -1 ? desc.slice(0, spaceIdx) : desc;
       const detail = spaceIdx !== -1 ? desc.slice(spaceIdx + 1).replace(/^\(|\)$/g, '') : '';
+      const halfTurn = isDoubleTurn(token);
       this.mobileMoveCode.textContent = token;
-      this.mobileMoveCode.className = 'text-sm font-extrabold font-mono text-accent-blue shrink-0';
+      this.mobileMoveCode.className = halfTurn
+        ? 'text-sm font-extrabold font-mono text-amber-600 dark:text-amber-400 shrink-0'
+        : 'text-sm font-extrabold font-mono text-accent-blue shrink-0';
+      this.mobileDoubleBadge?.classList.toggle('hidden', !halfTurn);
       this.mobileMoveDesc.textContent = i18n.t('common.nextMoveHint', { desc: detail });
     } else {
       this.mobileMoveCode.textContent = '✓';
       this.mobileMoveCode.className = 'text-sm font-extrabold text-emerald-500 shrink-0';
+      this.mobileDoubleBadge?.classList.add('hidden');
       this.mobileMoveDesc.textContent = i18n.t('lblStage.allSolved');
+    }
+    this.updateDoubleTurnBanner();
+  }
+
+  updateDoubleTurnBanner() {
+    if (!this.doubleTurnBanner) return;
+    let show = false;
+    let token = '';
+    if (this._currentMode === 'solve' && this._currentStep < this._moves.length) {
+      const desc = describeMove(this._moves[this._currentStep], i18n);
+      const spaceIdx = desc.indexOf(' ');
+      token = spaceIdx !== -1 ? desc.slice(0, spaceIdx) : desc;
+      show = isDoubleTurn(token);
+    }
+    if (show) {
+      this.doubleTurnBannerToken.textContent = token;
+      this.doubleTurnBannerText.textContent = i18n.t('common.doubleTurnBanner');
+      this.doubleTurnBanner.classList.remove('hidden');
+      this.doubleTurnBanner.classList.add('flex');
+    } else {
+      this.doubleTurnBanner.classList.add('hidden');
+      this.doubleTurnBanner.classList.remove('flex');
     }
   }
 

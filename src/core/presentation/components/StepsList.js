@@ -1,6 +1,6 @@
 import { createElement } from '../dom-helpers.js';
 import i18n from '../../i18n/i18n.js';
-import { describeMove, moveToText } from '../../domain/move-notation.js';
+import { describeMove, isDoubleTurn, moveToText } from '../../domain/move-notation.js';
 
 const PHASE_KEYS = {
   // 2x2 LBL
@@ -253,6 +253,13 @@ export class StepsList {
       const spaceIdx = desc.indexOf(' ');
       const token = spaceIdx !== -1 ? desc.slice(0, spaceIdx) : desc;
       const detail = spaceIdx !== -1 ? desc.slice(spaceIdx + 1).replace(/^\(|\)$/g, '') : '';
+      const halfTurn = isDoubleTurn(token);
+
+      const doubleTag = halfTurn
+        ? createElement('span', {
+            className: 'px-1 py-0.5 rounded text-[9.5px] font-extrabold font-mono bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0'
+          }, ['×2'])
+        : null;
 
       const trig = triggerBadges.get(idx);
       const trigTag = trig
@@ -274,11 +281,14 @@ export class StepsList {
           className: 'text-[10px] font-mono text-text-secondary/80 w-5 shrink-0 tabular-nums'
         }, [`${idx + 1}.`]),
         createElement('span', {
-          className: 'font-mono font-bold text-xs px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 text-text-primary shrink-0 min-w-[26px] text-center'
+          className: halfTurn
+            ? 'font-mono font-bold text-xs px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/30 shrink-0 min-w-[26px] text-center'
+            : 'font-mono font-bold text-xs px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 text-text-primary shrink-0 min-w-[26px] text-center'
         }, [token]),
         createElement('span', {
           className: 'flex-1 truncate text-text-secondary'
         }, [detail]),
+        doubleTag,
         trigTag,
         nextTag
       ].filter(Boolean));

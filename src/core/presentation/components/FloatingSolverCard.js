@@ -1,6 +1,6 @@
 import { createElement } from '../dom-helpers.js';
 import i18n from '../../i18n/i18n.js';
-import { describeMove } from '../../domain/move-notation.js';
+import { describeMove, isDoubleTurn } from '../../domain/move-notation.js';
 import { getShortPhaseLabel } from './PhaseProgressBar.js';
 
 export class FloatingSolverCard {
@@ -115,6 +115,10 @@ export class FloatingSolverCard {
       className: 'text-sm font-extrabold text-accent-blue tracking-wide shrink-0'
     }, ['-']);
 
+    this.doubleBadgeEl = createElement('span', {
+      className: 'hidden px-1.5 py-0.5 rounded text-[10px] font-extrabold font-mono bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0'
+    }, ['×2']);
+
     this.moveDescEl = createElement('span', {
       className: 'text-[10px] text-text-secondary truncate font-medium max-w-[100px] xs:max-w-[120px] sm:max-w-none'
     }, ['Ready']);
@@ -122,6 +126,7 @@ export class FloatingSolverCard {
     infoContainer.appendChild(this.phaseChipEl);
     infoContainer.appendChild(this.stepTitleEl);
     infoContainer.appendChild(this.moveCodeEl);
+    infoContainer.appendChild(this.doubleBadgeEl);
     infoContainer.appendChild(this.moveDescEl);
     this.el.appendChild(infoContainer);
 
@@ -244,6 +249,7 @@ export class FloatingSolverCard {
     if (this.moves.length === 0) {
       this.stepTitleEl.textContent = '0/0';
       this.moveCodeEl.textContent = '-';
+      this.doubleBadgeEl?.classList.add('hidden');
       this.moveDescEl.textContent = i18n.t('status.solveReady');
       if (this.progressFill) {
         this.progressFill.style.width = '0%';
@@ -281,13 +287,18 @@ export class FloatingSolverCard {
       const spaceIdx = desc.indexOf(' ');
       const token = spaceIdx !== -1 ? desc.slice(0, spaceIdx) : desc;
       const detail = spaceIdx !== -1 ? desc.slice(spaceIdx + 1).replace(/^\(|\)$/g, '') : '';
+      const halfTurn = isDoubleTurn(token);
 
       this.moveCodeEl.textContent = token;
-      this.moveCodeEl.className = 'text-sm font-extrabold font-mono text-accent-blue tracking-wide shrink-0';
+      this.moveCodeEl.className = halfTurn
+        ? 'text-sm font-extrabold font-mono text-amber-600 dark:text-amber-400 tracking-wide shrink-0'
+        : 'text-sm font-extrabold font-mono text-accent-blue tracking-wide shrink-0';
+      this.doubleBadgeEl?.classList.toggle('hidden', !halfTurn);
       this.moveDescEl.textContent = i18n.t('common.nextMoveHint', { desc: detail });
     } else {
       this.moveCodeEl.textContent = '✓';
       this.moveCodeEl.className = 'text-sm font-extrabold text-emerald-500 shrink-0';
+      this.doubleBadgeEl?.classList.add('hidden');
       this.moveDescEl.textContent = i18n.t('lblStage.allSolved');
     }
 

@@ -43,7 +43,7 @@ export function bindPlaybackShortcuts(doc, { onPrev, onNext, onAutoToggle, isSol
 
     if (e.code === 'Space') {
       e.preventDefault();
-      onAutoToggle?.();
+      onNext?.();
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
       onPrev?.();
