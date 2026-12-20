@@ -356,9 +356,10 @@ export class SolverPageBaseView {
 
     this.solveBtn = createElement('button', {
       type: 'button',
-      className: 'btn-apple btn-apple-primary touch-target-expand flex items-center justify-center gap-2 h-11 text-sm font-semibold rounded-xl w-full shadow-lg shadow-accent-blue/15',
+      className: 'btn-apple btn-apple-primary touch-target-expand flex items-center justify-center gap-2 h-11 text-sm font-bold rounded-xl w-full',
       onclick: () => this.callbacks.onSolve?.()
     }, [
+      this.createSolveSparkIcon(),
       createElement('span', { 'data-i18n': 'common.solve' }, [i18n.t('common.solve')])
     ]);
     this.panel.footerEl.appendChild(this.solveBtn);
@@ -399,7 +400,7 @@ export class SolverPageBaseView {
       this.faceLabelsBtn = createElement('button', {
         id: 'faceLabelsBtn',
         type: 'button',
-        className: 'btn-apple touch-target-expand w-9 h-9 sm:w-auto sm:h-8 px-0 sm:px-2.5 justify-center text-[11px] font-semibold rounded-xl sm:rounded-lg border border-border-primary bg-surface-panel/75 backdrop-blur-md flex items-center gap-1 shadow-sm',
+        className: 'btn-apple touch-target-expand w-9 h-9 sm:w-auto sm:h-8 px-0 sm:px-2.5 justify-center text-[11px] font-semibold rounded-xl border border-border-primary sm:border-transparent bg-surface-panel/75 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none flex items-center gap-1 shadow-sm sm:shadow-none sm:hover:bg-black/5 dark:sm:hover:bg-white/10',
         'aria-pressed': String(this._faceLabelsVisible),
         'data-i18n-title': 'common.faceLabels',
         title: i18n.t('common.faceLabels'),
@@ -463,7 +464,7 @@ export class SolverPageBaseView {
       id: 'doubleTurnBanner',
       role: 'status',
       'aria-live': 'polite',
-      className: 'hidden absolute left-1/2 -translate-x-1/2 top-14 md:top-auto md:bottom-[84px] z-30 pointer-events-none select-none items-center gap-2 px-3.5 py-1.5 rounded-full border border-amber-300/70 bg-amber-500/95 text-white shadow-lg shadow-amber-500/35 backdrop-blur-md whitespace-nowrap'
+      className: 'double-turn-banner-glow hidden absolute left-1/2 -translate-x-1/2 top-20 md:top-auto md:bottom-[84px] z-30 pointer-events-none select-none items-center gap-2 px-3.5 py-1.5 rounded-full border border-amber-200/70 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 text-white backdrop-blur-md whitespace-nowrap'
     }, [
       createElement('span', { 'aria-hidden': 'true', className: 'text-sm leading-none' }, ['↻↻']),
       this.doubleTurnBannerToken,
@@ -484,8 +485,10 @@ export class SolverPageBaseView {
     if (!this.faceLabelsBtn) return;
     this.faceLabelsBtn.setAttribute('aria-pressed', this._faceLabelsVisible ? 'true' : 'false');
     this.faceLabelsBtn.classList.toggle('bg-accent-blue/20', this._faceLabelsVisible);
+    this.faceLabelsBtn.classList.toggle('sm:bg-accent-blue/20', this._faceLabelsVisible);
     this.faceLabelsBtn.classList.toggle('text-accent-blue', this._faceLabelsVisible);
     this.faceLabelsBtn.classList.toggle('border-accent-blue/40', this._faceLabelsVisible);
+    this.faceLabelsBtn.classList.toggle('sm:border-accent-blue/40', this._faceLabelsVisible);
   }
 
   setPlaybackSpeed(speed) {
@@ -533,6 +536,9 @@ export class SolverPageBaseView {
     }
     this.flipViewBtn.setAttribute('data-i18n-title', key);
     this.flipViewBtn.title = i18n.t(key);
+    this.flipViewBtn.classList.toggle('text-accent-blue', Boolean(isBack));
+    this.flipViewBtn.classList.toggle('bg-accent-blue/15', Boolean(isBack));
+    this.flipViewBtn.classList.toggle('sm:bg-accent-blue/18', Boolean(isBack));
   }
 
   setAmbientState(state) {
@@ -742,6 +748,18 @@ export class SolverPageBaseView {
       this.doubleTurnBanner.classList.add('hidden');
       this.doubleTurnBanner.classList.remove('flex');
     }
+  }
+
+  createSolveSparkIcon() {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'currentColor');
+    svg.setAttribute('class', 'w-4 h-4 shrink-0');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z');
+    svg.appendChild(path);
+    return svg;
   }
 
   createRandomIcon() {

@@ -7,39 +7,39 @@
   /* Font Families */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Noto Sans TC", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
-  /* Theme variables - Light Mode (Default) */
-  --surface-bg: #f5f5f7;
-  --surface-panel: rgba(255, 255, 255, 0.7);
-  --surface-card: rgba(255, 255, 255, 0.85);
-  --text-primary: #1d1d1f;
-  --text-secondary: #86868b;
-  --border-primary: rgba(0, 0, 0, 0.08);
-  --shadow-apple: 0 8px 30px rgba(0, 0, 0, 0.04);
-  --glass-saturate: 180%;
-  --glass-blur: 20px;
+  /* Theme variables - Light Mode (Cool Apple Titanium Studio) */
+  --surface-bg: #f1f5f9;
+  --surface-panel: rgba(255, 255, 255, 0.78);
+  --surface-card: rgba(255, 255, 255, 0.88);
+  --text-primary: #0f172a;
+  --text-secondary: #64748b;
+  --border-primary: rgba(15, 23, 42, 0.09);
+  --shadow-apple: 0 10px 32px rgba(15, 23, 42, 0.06);
+  --glass-saturate: 190%;
+  --glass-blur: 24px;
 }
 
 /* Dark Mode support (explicit .dark class or system prefers-color-scheme) */
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
-    --surface-bg: #1c1c1e;
-    --surface-panel: rgba(28, 28, 30, 0.65);
-    --surface-card: rgba(44, 44, 46, 0.75);
-    --text-primary: #f5f5f7;
-    --text-secondary: #86868b;
-    --border-primary: rgba(255, 255, 255, 0.08);
-    --shadow-apple: 0 8px 30px rgba(0, 0, 0, 0.3);
+    --surface-bg: #0b0f17;
+    --surface-panel: rgba(15, 23, 36, 0.78);
+    --surface-card: rgba(20, 30, 46, 0.84);
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --border-primary: rgba(148, 163, 184, 0.16);
+    --shadow-apple: 0 14px 40px rgba(0, 0, 0, 0.45);
   }
 }
 
 :root.dark {
-  --surface-bg: #1c1c1e;
-  --surface-panel: rgba(28, 28, 30, 0.65);
-  --surface-card: rgba(44, 44, 46, 0.75);
-  --text-primary: #f5f5f7;
-  --text-secondary: #86868b;
-  --border-primary: rgba(255, 255, 255, 0.08);
-  --shadow-apple: 0 8px 30px rgba(0, 0, 0, 0.3);
+  --surface-bg: #0b0f17;
+  --surface-panel: rgba(15, 23, 36, 0.78);
+  --surface-card: rgba(20, 30, 46, 0.84);
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --border-primary: rgba(148, 163, 184, 0.16);
+  --shadow-apple: 0 14px 40px rgba(0, 0, 0, 0.45);
 }
 
 /* Tailwind configuration extensions */
@@ -50,8 +50,8 @@
   --color-surface-card: var(--surface-card);
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
-  --color-accent-blue: #007aff;
-  --color-accent-blue-hover: #0062cc;
+  --color-accent-blue: #0ea5e9;
+  --color-accent-blue-hover: #0284c7;
   --color-border-primary: var(--border-primary);
   --radius-apple-btn: 10px;
   --radius-apple-card: 16px;
@@ -73,17 +73,66 @@ html, body {
   overscroll-behavior: none;
 }
 
-/* Apple Pro Studio Ambient Aura */
+/* Unified Studio Ambient Aura (matches homepage arena world) */
 .studio-aura {
   position: absolute;
   inset: 0;
   pointer-events: none;
   transition: background 0.8s ease, opacity 0.6s ease;
-  background: radial-gradient(circle at 50% 45%, rgba(0, 122, 255, 0.14) 0%, rgba(88, 86, 214, 0.06) 38%, transparent 72%);
+  background:
+    radial-gradient(ellipse 65% 58% at 58% 44%, rgba(14, 165, 233, 0.16) 0%, rgba(99, 102, 241, 0.06) 40%, transparent 74%),
+    radial-gradient(circle at 20% 82%, rgba(56, 189, 248, 0.08) 0%, transparent 55%);
 }
 
 :root.dark .studio-aura {
-  background: radial-gradient(circle at 50% 45%, rgba(10, 132, 255, 0.2) 0%, rgba(94, 92, 230, 0.08) 40%, transparent 72%);
+  background:
+    radial-gradient(ellipse 68% 60% at 58% 44%, rgba(14, 165, 233, 0.22) 0%, rgba(79, 70, 229, 0.1) 42%, transparent 74%),
+    radial-gradient(circle at 18% 82%, rgba(37, 99, 235, 0.12) 0%, transparent 56%);
+}
+
+/* Mode-matched ambient accents matching Home Arena MODE 01 (cyan) & MODE 02 (emerald) */
+.studio-aura[data-cube-size="2"][data-state="idle"] {
+  background:
+    radial-gradient(ellipse 64% 58% at 58% 44%, rgba(56, 189, 248, 0.18) 0%, rgba(37, 99, 235, 0.07) 40%, transparent 72%),
+    radial-gradient(circle at 86% 18%, rgba(14, 165, 233, 0.1) 0%, transparent 48%);
+}
+
+:root.dark .studio-aura[data-cube-size="2"][data-state="idle"] {
+  background:
+    radial-gradient(ellipse 68% 62% at 58% 44%, rgba(56, 189, 248, 0.25) 0%, rgba(37, 99, 235, 0.11) 42%, transparent 74%),
+    radial-gradient(circle at 86% 18%, rgba(14, 165, 233, 0.14) 0%, transparent 50%);
+}
+
+.studio-aura[data-cube-size="3"][data-state="idle"] {
+  background:
+    radial-gradient(ellipse 64% 58% at 58% 44%, rgba(16, 185, 129, 0.16) 0%, rgba(14, 165, 233, 0.07) 42%, transparent 74%),
+    radial-gradient(circle at 86% 18%, rgba(52, 211, 153, 0.1) 0%, transparent 48%);
+}
+
+:root.dark .studio-aura[data-cube-size="3"][data-state="idle"] {
+  background:
+    radial-gradient(ellipse 68% 62% at 58% 44%, rgba(16, 185, 129, 0.23) 0%, rgba(13, 148, 136, 0.11) 42%, transparent 74%),
+    radial-gradient(circle at 86% 18%, rgba(52, 211, 153, 0.14) 0%, transparent 50%);
+}
+
+/* Subtle perspective tactical grid matching home arena */
+.studio-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.032) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse 75% 68% at 58% 46%, rgba(0, 0, 0, 0.65) 10%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse 75% 68% at 58% 46%, rgba(0, 0, 0, 0.65) 10%, transparent 80%);
+}
+
+:root.dark .studio-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
 }
 
 @keyframes studio-solving-pulse {
@@ -113,13 +162,13 @@ html, body {
 }
 
 .studio-aura[data-state="solving"] {
-  background: radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.3) 0%, rgba(0, 122, 255, 0.14) 44%, transparent 74%);
+  background: radial-gradient(circle at 56% 45%, rgba(56, 189, 248, 0.34) 0%, rgba(14, 165, 233, 0.16) 44%, transparent 74%);
   animation: studio-solving-pulse 1.5s ease-in-out infinite;
 }
 
 .studio-aura[data-state="solved"] {
   background:
-    radial-gradient(circle at 50% 45%, rgba(52, 199, 89, 0.34) 0%, rgba(56, 189, 248, 0.14) 36%, rgba(250, 204, 21, 0.08) 54%, transparent 76%);
+    radial-gradient(circle at 56% 45%, rgba(52, 211, 153, 0.36) 0%, rgba(56, 189, 248, 0.16) 36%, rgba(250, 204, 21, 0.1) 54%, transparent 76%);
   animation: studio-solved-aurora 1.8s ease-out 1 forwards;
 }
 

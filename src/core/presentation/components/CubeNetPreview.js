@@ -117,7 +117,7 @@ export class CubeNetPreview {
 
     for (const { face, row, col } of NET_FACES) {
       const faceBox = createElement('div', {
-        className: `grid ${this.size === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-0.5 p-1 rounded-lg bg-black/25 dark:bg-black/40 border border-border-primary relative`,
+        className: `grid ${this.size === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-0.5 p-1 rounded-lg bg-slate-900/20 dark:bg-slate-950/65 border border-border-primary shadow-inner relative`,
         style: {
           gridRowStart: String(row + 1),
           gridColumnStart: String(col + 1)
@@ -130,7 +130,7 @@ export class CubeNetPreview {
           const cellSize = this.size === 3 ? 'w-4 h-4 sm:w-4.5 sm:h-4.5' : 'w-5 h-5 sm:w-6 sm:h-6';
           const btn = createElement('button', {
             type: 'button',
-            className: `${cellSize} rounded-[3px] border border-black/20 cursor-pointer transition-transform active:scale-90 touch-manipulation`,
+            className: `${cellSize} rounded-[3px] border border-black/25 cursor-pointer transition-transform hover:scale-110 hover:z-10 active:scale-90 touch-manipulation`,
             title: `${face}`,
             onclick: () => this.options.onCellClick?.(slotKey)
           });

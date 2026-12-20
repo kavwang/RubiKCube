@@ -90,7 +90,9 @@ export class ColorPalette {
       const isWhite = key === 'U';
       const swatchClasses = [
         'w-4 h-4 rounded border border-black/10 shrink-0 transition-transform duration-200 flex items-center justify-center',
-        isWhite ? 'shadow-[inset_0_0_0_1px_rgba(0,0,0,0.15)]' : ''
+        isWhite
+          ? 'shadow-[inset_0_0_0_1px_rgba(0,0,0,0.15)]'
+          : 'shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_1px_3px_rgba(0,0,0,0.28)]'
       ].filter(Boolean).join(' ');
 
       const checkColorClass = (key === 'U' || key === 'D') ? 'text-black/80' : 'text-white';

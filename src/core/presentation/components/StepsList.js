@@ -173,7 +173,7 @@ export class StepsList {
 
     // List container
     this.listContainer = createElement('div', {
-      className: 'flex-1 min-h-[120px] overflow-y-auto border border-border-primary rounded-2xl bg-black/5 dark:bg-white/5 p-1.5 sm:p-2'
+      className: 'panel-scroll flex-1 min-h-[120px] overflow-y-auto border border-border-primary rounded-2xl bg-black/5 dark:bg-white/5 p-1.5 sm:p-2'
     });
 
     this.listEl = createElement('ol', {
@@ -308,20 +308,24 @@ export class StepsList {
     this.counter.textContent = `${this.currentStep} / ${this.moves.length}`;
 
     this.stepElements.forEach(({ li, btn, nextTag }, idx) => {
+      const isCompletedPast = idx < this.currentStep - 1;
       const isCompletedCurrent = idx === this.currentStep - 1;
       const isUpcoming = idx === this.currentStep;
 
       li.classList.remove(
         'bg-accent-blue/15',
-        'bg-accent-blue/5',
+        'bg-accent-blue/8',
         'text-accent-blue',
-        'border-accent-blue/20',
-        'border-accent-blue/30',
-        'font-semibold'
+        'border-accent-blue/25',
+        'border-accent-blue/40',
+        'border-l-2',
+        'border-l-accent-blue',
+        'font-semibold',
+        'opacity-65'
       );
 
       if (isCompletedCurrent) {
-        li.classList.add('bg-accent-blue/15', 'text-accent-blue', 'border-accent-blue/20', 'font-semibold');
+        li.classList.add('bg-accent-blue/15', 'text-accent-blue', 'border-accent-blue/25', 'border-l-2', 'border-l-accent-blue', 'font-semibold');
         li.classList.remove('text-text-secondary');
         btn.setAttribute('aria-current', 'step');
 
@@ -329,7 +333,11 @@ export class StepsList {
           li.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
       } else if (isUpcoming) {
-        li.classList.add('bg-accent-blue/5', 'border-accent-blue/30', 'text-text-secondary');
+        li.classList.add('bg-accent-blue/8', 'border-accent-blue/40', 'text-text-primary');
+        li.classList.remove('text-text-secondary');
+        btn.removeAttribute('aria-current');
+      } else if (isCompletedPast) {
+        li.classList.add('text-text-secondary', 'opacity-65');
         btn.removeAttribute('aria-current');
       } else {
         li.classList.add('text-text-secondary');

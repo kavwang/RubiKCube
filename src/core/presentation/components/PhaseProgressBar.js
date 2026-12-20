@@ -161,10 +161,10 @@ export class PhaseProgressBar {
       btn.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all whitespace-nowrap cursor-pointer shrink-0';
       if (done) {
         btn.textContent = `✓ ${label}`;
-        btn.classList.add('bg-green-500/15', 'text-green-500', 'border-green-500/30');
+        btn.classList.add('bg-emerald-500/15', 'text-emerald-600', 'dark:text-emerald-400', 'border-emerald-500/30');
       } else if (active) {
         btn.textContent = label;
-        btn.classList.add('bg-accent-blue/15', 'text-accent-blue', 'border-accent-blue/40');
+        btn.classList.add('bg-sky-500/18', 'text-sky-600', 'dark:text-sky-300', 'border-sky-400/45', 'shadow-[0_0_12px_rgba(14,165,233,0.25)]');
         if (this.wrapper.clientWidth > 0) {
           btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
         }

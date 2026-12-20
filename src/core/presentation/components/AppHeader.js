@@ -18,7 +18,7 @@ export class AppHeader {
   render() {
     // Header container
     const header = createElement('header', {
-      className: 'w-full px-3.5 py-2.5 sm:px-6 sm:py-3.5 flex items-center justify-between gap-2 border-b border-border-primary bg-surface-panel/60 backdrop-blur-md sticky top-0 z-50 transition-colors duration-300'
+      className: 'w-full px-3.5 py-2.5 sm:px-6 sm:py-3 flex items-center justify-between gap-2 border-b border-border-primary bg-surface-panel/75 backdrop-blur-xl shadow-xs sticky top-0 z-50 transition-colors duration-300'
     });
 
     // Left side: Title and Back button
@@ -55,10 +55,16 @@ export class AppHeader {
       leftSide.appendChild(switcher);
     }
 
+    const brandMarkVisibility = (activeSize === 2 || activeSize === 3) ? 'hidden md:inline-flex ' : 'inline-flex ';
+    const brandMark = createElement('span', {
+      className: `${brandMarkVisibility}items-center justify-center w-6 h-6 rounded-lg bg-gradient-to-br from-sky-500/20 to-emerald-500/20 border border-sky-400/25 text-sky-500 dark:text-sky-300 shrink-0`,
+      'aria-hidden': 'true'
+    }, [this.createCubeMarkIcon(activeSize)]);
+
     const titleVisibility = (activeSize === 2 || activeSize === 3) ? 'hidden md:block ' : '';
     const titleClass = this.options.showBackBtn
-      ? `${titleVisibility}text-sm sm:text-lg font-semibold tracking-tight text-text-primary truncate`
-      : 'text-base sm:text-lg font-semibold tracking-tight text-text-primary truncate';
+      ? `${titleVisibility}text-sm sm:text-base font-bold tracking-tight text-text-primary truncate`
+      : 'text-base sm:text-lg font-bold tracking-tight text-text-primary truncate';
 
     const title = createElement('h1', {
       className: titleClass,
@@ -67,6 +73,7 @@ export class AppHeader {
       i18n.t(this.options.titleKey)
     ]);
     
+    leftSide.appendChild(brandMark);
     leftSide.appendChild(title);
     header.appendChild(leftSide);
 
@@ -86,8 +93,11 @@ export class AppHeader {
   }
 
   createSizeLink(size, href, textKey, isActive) {
+    const activeAccent = size === 2
+      ? 'bg-sky-500/18 text-sky-600 dark:text-sky-300 ring-1 ring-sky-400/35 shadow-xs font-bold'
+      : 'bg-emerald-500/18 text-emerald-600 dark:text-emerald-300 ring-1 ring-emerald-400/35 shadow-xs font-bold';
     const stateClasses = isActive
-      ? 'bg-white dark:bg-white/18 text-text-primary shadow-xs font-bold'
+      ? activeAccent
       : 'text-text-secondary hover:text-text-primary font-medium';
     const attrs = {
       href,
@@ -99,6 +109,21 @@ export class AppHeader {
       attrs['aria-current'] = 'page';
     }
     return createElement('a', attrs, [i18n.t(textKey)]);
+  }
+
+  createCubeMarkIcon(activeSize) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('class', activeSize === 3 ? 'w-3.5 h-3.5 text-emerald-500 dark:text-emerald-300' : 'w-3.5 h-3.5 text-sky-500 dark:text-sky-300');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('d', 'M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9');
+    svg.appendChild(path);
+    return svg;
   }
 
   createBackIcon() {

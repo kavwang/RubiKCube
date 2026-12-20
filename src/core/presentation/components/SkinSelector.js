@@ -44,7 +44,7 @@ export class SkinSelector {
     this.triggerBtn = createElement('button', {
       id: 'skinMenuBtn',
       type: 'button',
-      className: 'btn-apple touch-target-expand w-9 h-9 sm:w-auto sm:h-8 px-0 sm:px-2.5 justify-center text-[11px] font-semibold rounded-xl sm:rounded-lg border border-border-primary bg-surface-panel/75 backdrop-blur-md flex items-center gap-1 shadow-sm',
+      className: 'btn-apple touch-target-expand w-9 h-9 sm:w-auto sm:h-8 px-0 sm:px-2.5 justify-center text-[11px] font-semibold rounded-xl border border-border-primary sm:border-transparent bg-surface-panel/75 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none flex items-center gap-1 shadow-sm sm:shadow-none sm:hover:bg-black/5 dark:sm:hover:bg-white/10',
       'aria-haspopup': 'true',
       'aria-expanded': 'false',
       'data-i18n-title': 'common.skinMenu',
@@ -122,6 +122,9 @@ export class SkinSelector {
     this.open = Boolean(nextOpen);
     this.popoverEl.classList.toggle('hidden', !this.open);
     this.triggerBtn.setAttribute('aria-expanded', this.open ? 'true' : 'false');
+    this.triggerBtn.classList.toggle('bg-accent-blue/20', this.open);
+    this.triggerBtn.classList.toggle('sm:bg-accent-blue/20', this.open);
+    this.triggerBtn.classList.toggle('text-accent-blue', this.open);
   }
 
   selectSkin(skinId) {

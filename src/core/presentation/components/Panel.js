@@ -126,7 +126,7 @@ export class Panel {
 
     // Collapsible main content area
     this.contentEl = createElement('div', {
-      className: 'flex-1 min-h-0 overflow-y-auto px-3.5 sm:px-5 py-3 sm:py-4 flex flex-col gap-3.5 sm:gap-4 transition-opacity duration-200'
+      className: 'panel-scroll flex-1 min-h-0 overflow-y-auto px-3.5 sm:px-5 py-3 sm:py-4 flex flex-col gap-3.5 sm:gap-4 transition-opacity duration-200'
     });
     this.panelEl.appendChild(this.contentEl);
 

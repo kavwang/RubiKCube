@@ -20,7 +20,7 @@ export class LanguageSwitcher {
 
   render() {
     this.button = createElement('button', {
-      className: 'btn-apple text-xs font-semibold px-2.5 py-1.5 min-w-[50px] text-center border border-border-primary rounded-lg',
+      className: 'btn-apple touch-target-expand h-9 text-xs font-semibold px-2.5 min-w-[50px] text-center border border-border-primary bg-surface-card/65 backdrop-blur-md rounded-xl',
       'aria-label': 'Switch Language',
       'data-i18n-title': 'common.langToggle',
       onclick: () => this.toggle()

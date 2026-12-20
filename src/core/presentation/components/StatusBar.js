@@ -71,20 +71,20 @@ export class StatusBar {
     this.iconEl.innerHTML = '';
 
     if (this.type === 'error') {
-      this.dot.classList.add('bg-red-500');
-      this.wrapper.classList.add('border-red-500/20', 'bg-red-500/5');
+      this.dot.classList.add('bg-red-500', 'shadow-[0_0_8px_rgba(239,68,68,0.65)]');
+      this.wrapper.classList.add('border-red-500/30', 'bg-red-500/10');
       this.iconEl.appendChild(this.createErrorIcon());
     } else if (this.type === 'success') {
-      this.dot.classList.add('bg-green-500');
-      this.wrapper.classList.add('border-green-500/20', 'bg-green-500/5');
+      this.dot.classList.add('bg-emerald-500', 'shadow-[0_0_8px_rgba(16,185,129,0.65)]');
+      this.wrapper.classList.add('border-emerald-500/30', 'bg-emerald-500/10');
       this.iconEl.appendChild(this.createSuccessIcon());
     } else if (this.type === 'warning') {
-      this.dot.classList.add('bg-amber-500');
-      this.wrapper.classList.add('border-amber-500/20', 'bg-amber-500/5');
+      this.dot.classList.add('bg-amber-500', 'shadow-[0_0_8px_rgba(245,158,11,0.65)]');
+      this.wrapper.classList.add('border-amber-500/30', 'bg-amber-500/10');
       this.iconEl.appendChild(this.createWarningIcon());
     } else {
       // Info
-      this.dot.classList.add('bg-accent-blue');
+      this.dot.classList.add('bg-sky-500', 'shadow-[0_0_8px_rgba(14,165,233,0.6)]');
       this.wrapper.classList.add('border-border-primary', 'bg-black/5', 'dark:bg-white/5');
       this.iconEl.appendChild(this.createInfoIcon());
     }

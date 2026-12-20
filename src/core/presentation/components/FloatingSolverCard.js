@@ -95,7 +95,7 @@ export class FloatingSolverCard {
 
     // Bottom-centered desktop HUD card (mobile uses dedicated bottom thumb dock)
     this.el = createElement('div', {
-      className: 'hidden absolute bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[520px] p-2.5 px-3.5 card-apple card-hud text-text-primary items-center justify-between gap-2 z-30 opacity-0 translate-y-2 transition-all duration-300 select-none overflow-hidden'
+      className: 'hidden absolute bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[560px] p-2.5 px-3.5 card-apple card-hud text-text-primary items-center justify-between gap-2.5 z-30 opacity-0 translate-y-2 transition-all duration-300 select-none overflow-hidden'
     });
 
     // Left side: Step info & current move
@@ -112,15 +112,15 @@ export class FloatingSolverCard {
     }, ['0/0']);
 
     this.moveCodeEl = createElement('span', {
-      className: 'text-sm font-extrabold text-accent-blue tracking-wide shrink-0'
+      className: 'text-sm font-extrabold font-mono text-accent-blue bg-accent-blue/12 border border-accent-blue/25 px-1.5 py-0.5 rounded-md tracking-wide shrink-0 min-w-[28px] text-center'
     }, ['-']);
 
     this.doubleBadgeEl = createElement('span', {
-      className: 'hidden px-1.5 py-0.5 rounded text-[10px] font-extrabold font-mono bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0'
+      className: 'hidden px-1.5 py-0.5 rounded text-[10px] font-extrabold font-mono bg-amber-500/18 text-amber-600 dark:text-amber-300 border border-amber-500/35 shrink-0'
     }, ['×2']);
 
     this.moveDescEl = createElement('span', {
-      className: 'text-[10px] text-text-secondary truncate font-medium max-w-[100px] xs:max-w-[120px] sm:max-w-none'
+      className: 'text-[11px] text-text-secondary truncate font-medium max-w-[110px] sm:max-w-none'
     }, ['Ready']);
 
     infoContainer.appendChild(this.phaseChipEl);
@@ -291,13 +291,13 @@ export class FloatingSolverCard {
 
       this.moveCodeEl.textContent = token;
       this.moveCodeEl.className = halfTurn
-        ? 'text-sm font-extrabold font-mono text-amber-600 dark:text-amber-400 tracking-wide shrink-0'
-        : 'text-sm font-extrabold font-mono text-accent-blue tracking-wide shrink-0';
+        ? 'text-sm font-extrabold font-mono text-amber-600 dark:text-amber-300 bg-amber-500/15 border border-amber-500/35 px-1.5 py-0.5 rounded-md tracking-wide shrink-0 min-w-[28px] text-center shadow-[0_0_10px_rgba(245,158,11,0.22)]'
+        : 'text-sm font-extrabold font-mono text-sky-600 dark:text-sky-300 bg-sky-500/12 border border-sky-500/25 px-1.5 py-0.5 rounded-md tracking-wide shrink-0 min-w-[28px] text-center';
       this.doubleBadgeEl?.classList.toggle('hidden', !halfTurn);
       this.moveDescEl.textContent = i18n.t('common.nextMoveHint', { desc: detail });
     } else {
       this.moveCodeEl.textContent = '✓';
-      this.moveCodeEl.className = 'text-sm font-extrabold text-emerald-500 shrink-0';
+      this.moveCodeEl.className = 'text-sm font-extrabold text-emerald-500 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 rounded-md shrink-0 min-w-[28px] text-center';
       this.doubleBadgeEl?.classList.add('hidden');
       this.moveDescEl.textContent = i18n.t('lblStage.allSolved');
     }
