@@ -80,4 +80,42 @@ test.describe('Home Page', () => {
     await enter3x3.click();
     await expect(page).toHaveURL(/\/three-by-three\.html/);
   });
+
+  test('should display both 2x2 and 3x3 mode cards above the fold without scrolling', async ({ page }) => {
+    const assertBothAboveFold = async () => {
+      const viewport = page.viewportSize();
+      const selectors = [
+        'article[data-href="./two-by-two.html"]',
+        'article[data-href="./three-by-three.html"]',
+        '#preview2 canvas',
+        '#preview3 canvas',
+        'a[href="./two-by-two.html"]',
+        'a[href="./three-by-three.html"]',
+      ];
+      for (const selector of selectors) {
+        const el = page.locator(selector);
+        await expect(el).toBeVisible();
+        const box = await el.boundingBox();
+        expect(box, `${selector} should have a bounding box`).not.toBeNull();
+        expect(box.width, `${selector} width should be > 0`).toBeGreaterThan(0);
+        expect(box.height, `${selector} height should be > 0`).toBeGreaterThan(0);
+        expect(box.y, `${selector} top should be >= 0`).toBeGreaterThanOrEqual(0);
+        expect(
+          box.y + box.height,
+          `${selector} bottom (${box.y + box.height}) should fit inside viewport height (${viewport.height})`
+        ).toBeLessThanOrEqual(viewport.height + 2);
+      }
+    };
+
+    // Wait for reveal animations to settle before measuring bounding boxes
+    await page.waitForTimeout(800);
+    await assertBothAboveFold();
+
+    // On mobile, also verify compact 375x667 (e.g. iPhone SE / browser bar visible)
+    if (page.viewportSize().width < 768) {
+      await page.setViewportSize({ width: 375, height: 667 });
+      await page.waitForTimeout(250);
+      await assertBothAboveFold();
+    }
+  });
 });

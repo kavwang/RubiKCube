@@ -2,18 +2,22 @@
   "home": {
     "title": "Rubik's Cube Solver",
     "subtitle": "Select the size you want to solve, and enter the corresponding 3D learning and solving page.",
+    "eyebrow": "3D STUDIO · 5.1 SPATIAL AUDIO",
     "badge2x2": "Pocket · 2×2×2",
     "badge3x3": "Classic · 3×3×3",
     "featureCamera": "Camera Scan",
     "feature3D": "3D Paint",
     "featureFast": "Fast Solver",
+    "featureSpatial": "5.1 Spatial",
     "card2x2": {
       "title": "2x2 Solver",
+      "spec": "BFS ≤ 11 · LBL",
       "desc": "Supports sticker painting input, solvability verification, and step-by-step optimal BFS playback.",
       "enter": "Enter 2x2"
     },
     "card3x3": {
       "title": "3x3 Solver",
+      "spec": "Kociemba ~21 · LBL",
       "desc": "Input scramble formula to generate inverse steps, including LBL tutorials and Kociemba solver.",
       "enter": "Enter 3x3"
     }

@@ -2,18 +2,22 @@
   "home": {
     "title": "魔術方塊解題器",
     "subtitle": "選擇你要解的尺寸，進入對應的 3D 教學解題頁。",
+    "eyebrow": "3D 互動工作室 · 5.1 空間音效",
     "badge2x2": "二階 · 2×2×2",
     "badge3x3": "三階 · 3×3×3",
     "featureCamera": "相機掃描",
     "feature3D": "3D 互動上色",
     "featureFast": "極速求解",
+    "featureSpatial": "5.1 空間音效",
     "card2x2": {
       "title": "2x2 解題",
+      "spec": "BFS ≤ 11 步 · LBL",
       "desc": "支援貼紙上色輸入、可解狀態檢查、逐步播放最佳解。",
       "enter": "進入 2x2"
     },
     "card3x3": {
       "title": "3x3 解題",
+      "spec": "Kociemba ~21 步 · LBL",
       "desc": "輸入打亂公式，產生反解步驟，包含 LBL 教學與 Kociemba 最速解。",
       "enter": "進入 3x3"
     }
