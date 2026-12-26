@@ -658,6 +658,17 @@ input:checked + .slider-apple:before {
   animation-delay: 0.16s;
 }
 
+@media (max-width: 767px) and (max-height: 620px) {
+  .home-feature-chips {
+    display: none;
+  }
+
+  .home-card-desc {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home-reveal,
   .home-reveal-delay-1,

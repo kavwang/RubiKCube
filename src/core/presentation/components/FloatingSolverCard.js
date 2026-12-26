@@ -95,7 +95,7 @@ export class FloatingSolverCard {
 
     // Bottom-centered desktop HUD card (mobile uses dedicated bottom thumb dock)
     this.el = createElement('div', {
-      className: 'hidden absolute bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[560px] p-2.5 px-3.5 card-apple card-hud text-text-primary items-center justify-between gap-2.5 z-30 opacity-0 translate-y-2 transition-all duration-300 select-none overflow-hidden'
+      className: 'hidden absolute bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[620px] p-2.5 px-3.5 card-apple card-hud text-text-primary items-center justify-between gap-2.5 z-30 opacity-0 translate-y-2 transition-all duration-300 select-none overflow-hidden'
     });
 
     // Left side: Step info & current move
@@ -139,8 +139,8 @@ export class FloatingSolverCard {
       className: 'btn-apple border border-border-primary shrink-0 touch-target-expand',
       title: i18n.t('common.resetPlay'),
       style: {
-        width: '36px',
-        height: '36px',
+        width: '34px',
+        height: '34px',
         padding: '0'
       },
       onclick: (e) => {
@@ -156,8 +156,8 @@ export class FloatingSolverCard {
       className: 'btn-apple border border-border-primary shrink-0 touch-target-expand',
       title: i18n.t('common.prevStep'),
       style: {
-        width: '36px',
-        height: '36px',
+        width: '34px',
+        height: '34px',
         padding: '0'
       },
       onclick: (e) => {
@@ -170,20 +170,24 @@ export class FloatingSolverCard {
     ]);
 
     this.nextBtn = createElement('button', {
-      className: 'btn-apple btn-apple-primary shrink-0 touch-target-expand',
+      className: 'btn-apple btn-apple-primary shrink-0 touch-target-expand shadow-lg shadow-sky-500/35 ring-1 ring-sky-300/35',
       title: i18n.t('common.nextStep'),
       style: {
-        width: '36px',
-        height: '36px',
-        padding: '0'
+        height: '42px',
+        minWidth: '94px',
+        padding: '0 14px',
+        fontSize: '13px',
+        fontWeight: '800',
+        borderRadius: '12px',
+        gap: '6px'
       },
       onclick: (e) => {
         e.stopPropagation();
         this.options.onNext && this.options.onNext();
       }
     }, [
-      this.createPlayIcon(),
-      srSpan('common.nextStep', 'Next')
+      createElement('span', { 'data-i18n': 'common.nextStep', className: 'whitespace-nowrap' }, [i18n.t('common.nextStep')]),
+      this.createPlayIcon()
     ]);
 
     this.autoBtn = createElement('button', {
@@ -191,8 +195,8 @@ export class FloatingSolverCard {
       title: i18n.t('common.autoPlay'),
       'aria-pressed': 'false',
       style: {
-        height: '36px',
-        padding: '0 12px',
+        height: '34px',
+        padding: '0 9px',
         fontSize: '11px',
         fontWeight: '600'
       },
@@ -211,8 +215,8 @@ export class FloatingSolverCard {
       title: i18n.t('common.playbackSpeed'),
       'aria-label': `${i18n.t('common.playbackSpeed')}: ${this.speed}×`,
       style: {
-        height: '36px',
-        padding: '0 9px',
+        height: '34px',
+        padding: '0 8px',
         fontSize: '11px',
         fontWeight: '700'
       },
@@ -362,6 +366,8 @@ export class FloatingSolverCard {
     this.resetBtn.title = i18n.t('common.resetPlay');
     this.prevBtn.title = i18n.t('common.prevStep');
     this.nextBtn.title = i18n.t('common.nextStep');
+    const nextLabel = this.nextBtn.querySelector('span');
+    if (nextLabel) nextLabel.textContent = i18n.t('common.nextStep');
     this.setSpeed(this.speed);
     this.updateUI();
   }
@@ -370,8 +376,8 @@ export class FloatingSolverCard {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('fill', 'currentColor');
-    svg.style.width = '12px';
-    svg.style.height = '12px';
+    svg.style.width = '14px';
+    svg.style.height = '14px';
     svg.style.display = 'block';
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', 'M5.055 7.06C3.805 6.347 2.25 7.25 2.25 8.69v8.122c0 1.44 1.555 2.343 2.805 1.628L12 14.471v2.34c0 1.44 1.555 2.343 2.805 1.628l7.108-4.061c1.26-.72 1.26-2.536 0-3.256L14.805 7.06C13.555 6.347 12 7.25 12 8.69v2.34L5.055 7.06z');

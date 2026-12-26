@@ -17,7 +17,7 @@ export class SoundToggle {
   render() {
     this.button = createElement('button', {
       type: 'button',
-      className: 'btn-apple touch-target-expand relative w-9 h-9 flex items-center justify-center p-0 border border-border-primary bg-surface-card/65 backdrop-blur-md rounded-xl',
+      className: 'btn-apple touch-target-expand relative w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center p-0 border border-border-primary bg-surface-card/65 backdrop-blur-md rounded-xl',
       'aria-label': 'Toggle Sound',
       'aria-pressed': soundFX.enabled ? 'true' : 'false',
       title: this._getTitleText(),

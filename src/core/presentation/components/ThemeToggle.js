@@ -48,7 +48,7 @@ export class ThemeToggle {
 
   render() {
     this.button = createElement('button', {
-      className: 'btn-apple touch-target-expand w-9 h-9 flex items-center justify-center p-0 border border-border-primary bg-surface-card/65 backdrop-blur-md rounded-xl',
+      className: 'btn-apple touch-target-expand w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center p-0 border border-border-primary bg-surface-card/65 backdrop-blur-md rounded-xl',
       'aria-label': 'Toggle Theme',
       'data-i18n-title': 'common.themeToggle',
       onclick: () => this.toggle()

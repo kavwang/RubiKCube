@@ -111,6 +111,12 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
       await expect(prevBtn).toHaveAttribute('title', /上一步|Prev/);
       await expect(autoBtn).toHaveAttribute('title', /自動播放|Auto/);
       await expect(nextBtn).toHaveAttribute('title', /下一步|Next/);
+
+      const nextBox = await nextBtn.boundingBox();
+      const autoBox = await autoBtn.boundingBox();
+      expect(nextBox && autoBox).toBeTruthy();
+      expect(nextBox.width).toBeGreaterThan(autoBox.width);
+      expect(nextBox.width * nextBox.height).toBeGreaterThan(autoBox.width * autoBox.height);
     } else {
       await expect(playbackGrid).toBeHidden();
       const card = page.locator('.card-hud');
@@ -131,6 +137,12 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
       await expect(autoBtn).toHaveAttribute('title', /自動播放|Auto/);
       await expect(nextBtn).toHaveAttribute('title', /下一步|Next/);
       await expect(speedBtn).toHaveText('1×');
+
+      const nextBox = await nextBtn.boundingBox();
+      const autoBox = await autoBtn.boundingBox();
+      expect(nextBox && autoBox).toBeTruthy();
+      expect(nextBox.width).toBeGreaterThan(autoBox.width);
+      expect(nextBox.width * nextBox.height).toBeGreaterThan(autoBox.width * autoBox.height);
     }
   });
 
@@ -521,5 +533,36 @@ test.describe('UI/UX Mobile & Desktop Ergonomics', () => {
     await page.locator('button:has([data-i18n="common.cubeNetToggle"])').click();
     await page.locator('#controlPanel .grid.grid-cols-4.w-fit button').first().click();
     await expect(page.locator('#scrambleInput')).toHaveValue('');
+  });
+
+  test('Help button in header should open LBL formula guide modal with 2x2, 3x3, and notation tabs', async ({ page }) => {
+    const helpBtn = page.locator('#helpGuideBtn');
+    await expect(helpBtn).toBeVisible();
+    await helpBtn.click();
+
+    const modal = page.locator('#lblHelpModal');
+    await expect(modal).toBeVisible();
+
+    // On /two-by-two.html, defaults to the 2x2 tab
+    const tab2x2 = modal.locator('button[data-help-tab="2x2"]');
+    const tab3x3 = modal.locator('button[data-help-tab="3x3"]');
+    const tabNotation = modal.locator('button[data-help-tab="notation"]');
+    await expect(tab2x2).toHaveAttribute('aria-selected', 'true');
+    await expect(modal).toContainText('Sune');
+
+    // Switch to 3x3 LBL guide and verify key formulas appear (token chips join without spaces in textContent)
+    await tab3x3.click();
+    await expect(tab3x3).toHaveAttribute('aria-selected', 'true');
+    await expect(modal).toContainText("BRDR'D'B'");
+    await expect(modal).toContainText("R'D'RD");
+
+    // Switch to Notation & Keys tab
+    await tabNotation.click();
+    await expect(tabNotation).toHaveAttribute('aria-selected', 'true');
+    await expect(modal).toContainText('Space / →');
+
+    // Escape closes modal cleanly
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
   });
 });

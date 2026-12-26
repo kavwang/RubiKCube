@@ -2,6 +2,7 @@ import { createElement } from '../dom-helpers.js';
 import { ThemeToggle } from './ThemeToggle.js';
 import { LanguageSwitcher } from './LanguageSwitcher.js';
 import { SoundToggle } from './SoundToggle.js';
+import { LblHelpModal } from './LblHelpModal.js';
 import i18n from '../../i18n/i18n.js';
 
 export class AppHeader {
@@ -77,14 +78,28 @@ export class AppHeader {
     leftSide.appendChild(title);
     header.appendChild(leftSide);
 
-    // Right side: Settings (Sound + Lang + Theme)
+    // Right side: Settings (Sound + Help + Lang + Theme)
     const rightSide = createElement('div', {
-      className: 'flex items-center gap-1.5 sm:gap-2.5 shrink-0'
+      className: 'flex items-center gap-1 sm:gap-2 shrink-0'
     });
 
     if (this.options.showBackBtn) {
       new SoundToggle(rightSide);
     }
+
+    const defaultHelpTab = activeSize === 2 ? '2x2' : '3x3';
+    this.helpModal = new LblHelpModal({ defaultTab: defaultHelpTab });
+    this.helpBtn = createElement('button', {
+      id: 'helpGuideBtn',
+      type: 'button',
+      className: 'btn-apple touch-target-expand w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center p-0 border border-border-primary bg-surface-card/65 backdrop-blur-md rounded-xl text-text-primary hover:text-sky-500 dark:hover:text-sky-300',
+      'aria-label': 'LBL Help Guide',
+      'data-i18n-title': 'help.openBtn',
+      title: i18n.t('help.openBtn'),
+      onclick: () => this.helpModal.open(defaultHelpTab)
+    }, [this.createHelpIcon()]);
+    rightSide.appendChild(this.helpBtn);
+
     new LanguageSwitcher(rightSide);
     new ThemeToggle(rightSide);
 
@@ -122,6 +137,22 @@ export class AppHeader {
     path.setAttribute('stroke-linecap', 'round');
     path.setAttribute('stroke-linejoin', 'round');
     path.setAttribute('d', 'M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9');
+    svg.appendChild(path);
+    return svg;
+  }
+
+  createHelpIcon() {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('class', 'w-4 h-4 sm:w-[18px] sm:h-[18px]');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('d', 'M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z');
     svg.appendChild(path);
     return svg;
   }

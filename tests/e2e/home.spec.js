@@ -111,9 +111,13 @@ test.describe('Home Page', () => {
     await page.waitForTimeout(800);
     await assertBothAboveFold();
 
-    // On mobile, also verify compact 375x667 (e.g. iPhone SE / browser bar visible)
+    // On mobile, also verify compact 375x667 (iPhone SE) and squeezed 360x560 (address bar + bottom nav bar)
     if (page.viewportSize().width < 768) {
       await page.setViewportSize({ width: 375, height: 667 });
+      await page.waitForTimeout(250);
+      await assertBothAboveFold();
+
+      await page.setViewportSize({ width: 360, height: 560 });
       await page.waitForTimeout(250);
       await assertBothAboveFold();
     }
